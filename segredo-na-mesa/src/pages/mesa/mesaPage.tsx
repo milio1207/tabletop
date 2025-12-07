@@ -1,7 +1,5 @@
-import { Link } from "react-router-dom";
-import { useLocation, useParams } from "react-router-dom";
-import { useEffect, useState } from "react";
-import type { FormEvent } from "react";
+import { useLocation, useParams, Link, useSearchParams } from "react-router-dom";
+import { useEffect, useState, type FormEvent } from "react";
 import { buscarMesaPorId } from "../../domain/services/mesaService";
 import { FichaPersonagem } from "../../components/ficha/FichaPersonagem";
 import type { Personagem } from "../../domain/models/personagens";
@@ -14,8 +12,12 @@ import {
 } from "../../domain/services/mesaDadosService";
 
 function MesaPage() {
-  const { mesaId } = useParams();
+  const { mesaId } = useParams<{ mesaId: string }>();
   const location = useLocation() as { state?: { mesaCriada?: boolean } };
+  const [searchParams] = useSearchParams();
+
+  const role = searchParams.get("role") ?? "mestre";
+  const isMestre = role === "mestre";
 
   const mesa = mesaId ? buscarMesaPorId(mesaId) : undefined;
   const foiCriadaAgora = location.state?.mesaCriada;
@@ -55,15 +57,15 @@ function MesaPage() {
   const [editVig, setEditVig] = useState("");
   const [erroEdicaoFicha, setErroEdicaoFicha] = useState<string | null>(null);
 
-  // Carregar dados da mesa do localStorage ao montar
+  // Carregar dados da mesa do localStorage
   useEffect(() => {
-    if (!mesa) return;
-    const dados = carregarDadosMesa(mesa.id);
-    setPersonagens(dados.personagens);
-    setHandouts(dados.handouts);
-  }, [mesa?.id]);
+    if (!mesaId) return;
+    const dados = carregarDadosMesa(mesaId);
+    setPersonagens(dados.personagens ?? []);
+    setHandouts(dados.handouts ?? []);
+  }, [mesaId]);
 
-  if (!mesa) {
+  if (!mesaId || !mesa) {
     return (
       <section>
         <h1>Mesa não encontrada</h1>
@@ -85,7 +87,7 @@ function MesaPage() {
       return;
     }
 
-    if (!mesa) return;
+    if (!mesaId) return;
 
     const novo: Personagem = {
       id: crypto.randomUUID(),
@@ -107,7 +109,7 @@ function MesaPage() {
 
     const atualizada = [...personagens, novo];
     setPersonagens(atualizada);
-    salvarPersonagensMesa(mesa.id, atualizada);
+    salvarPersonagensMesa(mesaId, atualizada);
 
     setNovoNome("");
     setNovaOrigem("");
@@ -138,7 +140,8 @@ function MesaPage() {
 
   function salvarEdicaoPersonagem(event: FormEvent) {
     event.preventDefault();
-    if (!personagemEditando || !mesa) return;
+    if (!personagemEditando) return;
+    if (!mesaId) return;
 
     setErroEdicaoFicha(null);
 
@@ -190,14 +193,14 @@ function MesaPage() {
     );
 
     setPersonagens(listaAtualizada);
-    salvarPersonagensMesa(mesa.id, listaAtualizada);
+    salvarPersonagensMesa(mesaId, listaAtualizada);
     setPersonagemEditando(null);
   }
 
   // --- ALTERAR VIDA / SANIDADE ---
 
   function alterarVida(personagemId: string, delta: number) {
-    if (!mesa) return;
+    if (!mesaId) return;
 
     const atualizada = personagens.map((p) => {
       if (p.id !== personagemId) return p;
@@ -206,7 +209,23 @@ function MesaPage() {
     });
 
     setPersonagens(atualizada);
-    salvarPersonagensMesa(mesa.id, atualizada);
+    salvarPersonagensMesa(mesaId, atualizada);
+  }
+
+  function alterarSanidade(personagemId: string, delta: number) {
+    if (!mesaId) return;
+
+    const atualizada = personagens.map((p) => {
+      if (p.id !== personagemId) return p;
+      const novaSanidade = Math.max(
+        0,
+        Math.min(p.sanidadeMaxima, p.sanidadeAtual + delta)
+      );
+      return { ...p, sanidadeAtual: novaSanidade };
+    });
+
+    setPersonagens(atualizada);
+    salvarPersonagensMesa(mesaId, atualizada);
   }
 
   type ChaveAtributo = "for" | "agi" | "int" | "pre" | "vig";
@@ -226,29 +245,13 @@ function MesaPage() {
         ? valorAtributo
         : 0;
 
-    const expressao = modificador === 0 ? "1d20" : `1d20+${modificador}`;
+    const expr = modificador === 0 ? "1d20" : `1d20+${modificador}`;
 
-    rolar(expressao, `Teste de ${labels[atributo]} - ${personagem.nome}`);
-  }
-
-  function alterarSanidade(personagemId: string, delta: number) {
-    if (!mesa) return;
-
-    const atualizada = personagens.map((p) => {
-      if (p.id !== personagemId) return p;
-      const novaSanidade = Math.max(
-        0,
-        Math.min(p.sanidadeMaxima, p.sanidadeAtual + delta)
-      );
-      return { ...p, sanidadeAtual: novaSanidade };
-    });
-
-    setPersonagens(atualizada);
-    salvarPersonagensMesa(mesa.id, atualizada);
+    rolar(expr, `Teste de ${labels[atributo]} - ${personagem.nome}`);
   }
 
   function removerPersonagem(personagemId: string) {
-    if (!mesa) return;
+    if (!mesaId) return;
 
     const confirmar = window.confirm(
       "Tem certeza que deseja remover este personagem da mesa?"
@@ -257,7 +260,7 @@ function MesaPage() {
 
     const atualizada = personagens.filter((p) => p.id !== personagemId);
     setPersonagens(atualizada);
-    salvarPersonagensMesa(mesa.id, atualizada);
+    salvarPersonagensMesa(mesaId, atualizada);
 
     if (personagemEditando && personagemEditando.id === personagemId) {
       setPersonagemEditando(null);
@@ -275,7 +278,7 @@ function MesaPage() {
       return;
     }
 
-    if (!mesa) return;
+    if (!mesaId) return;
 
     const novo: Handout = {
       id: crypto.randomUUID(),
@@ -286,14 +289,14 @@ function MesaPage() {
 
     const atualizada = [novo, ...handouts];
     setHandouts(atualizada);
-    salvarHandoutsMesa(mesa.id, atualizada);
+    salvarHandoutsMesa(mesaId, atualizada);
 
     setNovoTituloPista("");
     setNovoConteudoPista("");
   }
 
   function removerHandout(handoutId: string) {
-    if (!mesa) return;
+    if (!mesaId) return;
 
     const confirmar = window.confirm(
       "Remover esta pista? Ela deixará de aparecer para a mesa."
@@ -302,10 +305,10 @@ function MesaPage() {
 
     const atualizada = handouts.filter((h) => h.id !== handoutId);
     setHandouts(atualizada);
-    salvarHandoutsMesa(mesa.id, atualizada);
+    salvarHandoutsMesa(mesaId, atualizada);
   }
 
-  // --- ROLAGENS ---
+  // --- ROLAGENS MANUAIS ---
 
   function handleRolarClick() {
     setErroRolagem(null);
@@ -348,7 +351,7 @@ function MesaPage() {
             color: "var(--text-faded)",
           }}
         >
-          Mesa de jogo
+          Mesa de jogo {isMestre ? "(Mestre)" : "(Jogador)"}
         </p>
         <h1 style={{ fontSize: "1.8rem" }}>{mesa.nome}</h1>
         <p
@@ -398,123 +401,132 @@ function MesaPage() {
         <div style={{ display: "flex", flexDirection: "column", gap: "0.8rem" }}>
           <h2 style={{ fontSize: "1rem" }}>Fichas</h2>
 
-          {/* Form para adicionar personagem */}
-          <div className="card-ghost" style={{ padding: "0.9rem 1rem" }}>
-            <form
-              onSubmit={handleCriarPersonagem}
-              style={{ display: "flex", flexDirection: "column", gap: "0.6rem" }}
-            >
-              <div
+          {/* Form para adicionar personagem – só para mestre */}
+          {isMestre && (
+            <div className="card-ghost" style={{ padding: "0.9rem 1rem" }}>
+              <form
+                onSubmit={handleCriarPersonagem}
                 style={{
-                  fontSize: "0.8rem",
-                  textTransform: "uppercase",
-                  letterSpacing: "0.14em",
-                  color: "var(--text-faded)",
+                  display: "flex",
+                  flexDirection: "column",
+                  gap: "0.6rem",
                 }}
               >
-                Novo personagem
-              </div>
-
-              <div>
-                <label
-                  htmlFor="nomePersonagem"
+                <div
                   style={{
                     fontSize: "0.8rem",
-                    display: "block",
-                    marginBottom: "0.2rem",
+                    textTransform: "uppercase",
+                    letterSpacing: "0.14em",
+                    color: "var(--text-faded)",
                   }}
                 >
-                  Nome do personagem
-                </label>
-                <input
-                  id="nomePersonagem"
-                  type="text"
-                  value={novoNome}
-                  onChange={(e) => setNovoNome(e.target.value)}
-                  placeholder="Ex.: Ana, Miguel, Helena..."
-                  style={{
-                    width: "100%",
-                    padding: "0.4rem 0.6rem",
-                    borderRadius: "0.45rem",
-                    border: "1px solid var(--border-subtle)",
-                    backgroundColor: "var(--bg-elevated)",
-                    color: "var(--text-main)",
-                    fontSize: "0.9rem",
-                  }}
-                />
-              </div>
+                  Novo personagem
+                </div>
 
-              <div>
-                <label
-                  htmlFor="origemPersonagem"
-                  style={{
-                    fontSize: "0.8rem",
-                    display: "block",
-                    marginBottom: "0.2rem",
-                  }}
-                >
-                  Origem
-                  <span className="text-faded"> (ex.: Ocultista, Combatente)</span>
-                </label>
-                <input
-                  id="origemPersonagem"
-                  type="text"
-                  value={novaOrigem}
-                  onChange={(e) => setNovaOrigem(e.target.value)}
-                  placeholder="Ocultista, Especialista..."
-                  style={{
-                    width: "100%",
-                    padding: "0.4rem 0.6rem",
-                    borderRadius: "0.45rem",
-                    border: "1px solid var(--border-subtle)",
-                    backgroundColor: "var(--bg-elevated)",
-                    color: "var(--text-main)",
-                    fontSize: "0.9rem",
-                  }}
-                />
-              </div>
+                <div>
+                  <label
+                    htmlFor="nomePersonagem"
+                    style={{
+                      fontSize: "0.8rem",
+                      display: "block",
+                      marginBottom: "0.2rem",
+                    }}
+                  >
+                    Nome do personagem
+                  </label>
+                  <input
+                    id="nomePersonagem"
+                    type="text"
+                    value={novoNome}
+                    onChange={(e) => setNovoNome(e.target.value)}
+                    placeholder="Ex.: Ana, Miguel, Helena..."
+                    style={{
+                      width: "100%",
+                      padding: "0.4rem 0.6rem",
+                      borderRadius: "0.45rem",
+                      border: "1px solid var(--border-subtle)",
+                      backgroundColor: "var(--bg-elevated)",
+                      color: "var(--text-main)",
+                      fontSize: "0.9rem",
+                    }}
+                  />
+                </div>
 
-              <div>
-                <label
-                  htmlFor="jogadorNome"
-                  style={{
-                    fontSize: "0.8rem",
-                    display: "block",
-                    marginBottom: "0.2rem",
-                  }}
-                >
-                  Nome do jogador (opcional)
-                </label>
-                <input
-                  id="jogadorNome"
-                  type="text"
-                  value={novoJogador}
-                  onChange={(e) => setNovoJogador(e.target.value)}
-                  placeholder="Como essa pessoa é chamada na mesa"
-                  style={{
-                    width: "100%",
-                    padding: "0.4rem 0.6rem",
-                    borderRadius: "0.45rem",
-                    border: "1px solid var(--border-subtle)",
-                    backgroundColor: "var(--bg-elevated)",
-                    color: "var(--text-main)",
-                    fontSize: "0.9rem",
-                  }}
-                />
-              </div>
+                <div>
+                  <label
+                    htmlFor="origemPersonagem"
+                    style={{
+                      fontSize: "0.8rem",
+                      display: "block",
+                      marginBottom: "0.2rem",
+                    }}
+                  >
+                    Origem
+                    <span className="text-faded">
+                      {" "}
+                      (ex.: Ocultista, Combatente)
+                    </span>
+                  </label>
+                  <input
+                    id="origemPersonagem"
+                    type="text"
+                    value={novaOrigem}
+                    onChange={(e) => setNovaOrigem(e.target.value)}
+                    placeholder="Ocultista, Especialista..."
+                    style={{
+                      width: "100%",
+                      padding: "0.4rem 0.6rem",
+                      borderRadius: "0.45rem",
+                      border: "1px solid var(--border-subtle)",
+                      backgroundColor: "var(--bg-elevated)",
+                      color: "var(--text-main)",
+                      fontSize: "0.9rem",
+                    }}
+                  />
+                </div>
 
-              {erroFicha && <div className="alert-danger">{erroFicha}</div>}
+                <div>
+                  <label
+                    htmlFor="jogadorNome"
+                    style={{
+                      fontSize: "0.8rem",
+                      display: "block",
+                      marginBottom: "0.2rem",
+                    }}
+                  >
+                    Nome do jogador (opcional)
+                  </label>
+                  <input
+                    id="jogadorNome"
+                    type="text"
+                    value={novoJogador}
+                    onChange={(e) => setNovoJogador(e.target.value)}
+                    placeholder="Como essa pessoa é chamada na mesa"
+                    style={{
+                      width: "100%",
+                      padding: "0.4rem 0.6rem",
+                      borderRadius: "0.45rem",
+                      border: "1px solid var(--border-subtle)",
+                      backgroundColor: "var(--bg-elevated)",
+                      color: "var(--text-main)",
+                      fontSize: "0.9rem",
+                    }}
+                  />
+                </div>
 
-              <div style={{ marginTop: "0.2rem" }}>
-                <button type="submit" className="btn btn-primary">
-                  Adicionar personagem
-                </button>
-              </div>
-            </form>
-          </div>
+                {erroFicha && <div className="alert-danger">{erroFicha}</div>}
 
-          {/* Form de edição de personagem */}
-          {personagemEditando && (
+                <div style={{ marginTop: "0.2rem" }}>
+                  <button type="submit" className="btn btn-primary">
+                    Adicionar personagem
+                  </button>
+                </div>
+              </form>
+            </div>
+          )}
+
+          {/* Form de edição de personagem – só para mestre */}
+          {isMestre && personagemEditando && (
             <div className="card-ghost" style={{ padding: "0.9rem 1rem" }}>
               <form
                 onSubmit={salvarEdicaoPersonagem}
@@ -857,32 +869,54 @@ function MesaPage() {
           {/* Lista de fichas */}
           {personagens.length === 0 ? (
             <p className="text-muted" style={{ fontSize: "0.85rem" }}>
-              Nenhuma ficha cadastrada ainda. Use o formulário acima para criar o
-              primeiro personagem desta mesa.
+              Nenhuma ficha cadastrada ainda.{" "}
+              {isMestre
+                ? "Use o formulário acima para criar o primeiro personagem desta mesa."
+                : "Peça para o mestre criar sua ficha."}
             </p>
           ) : (
             personagens.map((p) => (
-              <div key={p.id} style={{ display: "flex", flexDirection: "column", gap: "0.3rem" }}>
+              <div
+                key={p.id}
+                style={{
+                  display: "flex",
+                  flexDirection: "column",
+                  gap: "0.3rem",
+                }}
+              >
                 <FichaPersonagem
                   personagem={p}
-                  onAlterarVida={(delta) => alterarVida(p.id, delta)}
-                  onAlterarSanidade={(delta) => alterarSanidade(p.id, delta)}
-                  onRemover={() => removerPersonagem(p.id)}
-                  onEditar={() => abrirEdicaoPersonagem(p)}
+                  onAlterarVida={
+                    isMestre ? (delta) => alterarVida(p.id, delta) : undefined
+                  }
+                  onAlterarSanidade={
+                    isMestre
+                      ? (delta) => alterarSanidade(p.id, delta)
+                      : undefined
+                  }
+                  onRemover={isMestre ? () => removerPersonagem(p.id) : undefined}
+                  onEditar={
+                    isMestre ? () => abrirEdicaoPersonagem(p) : undefined
+                  }
                   onRolarTeste={(atributo) => rolarTesteAtributo(p, atributo)}
                 />
 
                 <div
                   className="text-muted"
-                  style={{ fontSize: "0.75rem", display: "flex", justifyContent: "flex-end" }}
+                  style={{
+                    fontSize: "0.75rem",
+                    display: "flex",
+                    justifyContent: "flex-end",
+                  }}
                 >
                   <span style={{ marginRight: "0.35rem" }}>Link do jogador:</span>
                   <Link
-                    to={`/mesa/${mesa.id}/personagem/${p.id}`}
+                    to={`/mesa/${mesaId}/personagem/${p.id}?role=jogador`}
+                    state={{ personagem: p }}
                     className="link"
                     style={{ fontFamily: "monospace", fontSize: "0.75rem" }}
                   >
-                    /mesa/{mesa.id}/personagem/{p.id}
+                    /mesa/{mesaId}/personagem/{p.id}?role=jogador
                   </Link>
                 </div>
               </div>
@@ -933,6 +967,7 @@ function MesaPage() {
                     fontSize: "0.9rem",
                     fontFamily: "monospace",
                   }}
+                  disabled={!isMestre}
                 />
               </div>
 
@@ -950,6 +985,7 @@ function MesaPage() {
                   type="button"
                   className="btn btn-primary"
                   onClick={handleRolarClick}
+                  disabled={!isMestre}
                 >
                   Rolar
                 </button>
@@ -957,6 +993,7 @@ function MesaPage() {
                   type="button"
                   className="btn btn-ghost"
                   onClick={handleRolarD20}
+                  disabled={!isMestre}
                 >
                   1d20
                 </button>
@@ -964,6 +1001,7 @@ function MesaPage() {
                   type="button"
                   className="btn btn-ghost"
                   onClick={handleRolarD100}
+                  disabled={!isMestre}
                 >
                   1d100
                 </button>
@@ -999,7 +1037,8 @@ function MesaPage() {
 
               {log.length === 0 ? (
                 <p className="text-muted" style={{ fontSize: "0.8rem" }}>
-                  Nenhuma rolagem ainda. Use os botões acima para testar.
+                  Nenhuma rolagem ainda. Use os botões acima para testar ou clique
+                  em um atributo da ficha.
                 </p>
               ) : (
                 <ul
@@ -1059,90 +1098,93 @@ function MesaPage() {
               Pistas & handouts
             </h2>
 
-            {/* Form nova pista */}
-            <form
-              onSubmit={handleCriarHandout}
-              style={{
-                display: "flex",
-                flexDirection: "column",
-                gap: "0.6rem",
-                marginBottom: "0.6rem",
-              }}
-            >
-              <div>
-                <label
-                  htmlFor="tituloPista"
-                  style={{
-                    fontSize: "0.8rem",
-                    display: "block",
-                    marginBottom: "0.2rem",
-                  }}
-                >
-                  Título da pista
-                </label>
-                <input
-                  id="tituloPista"
-                  type="text"
-                  value={novoTituloPista}
-                  onChange={(e) => setNovoTituloPista(e.target.value)}
-                  placeholder="Ex.: Recorte de jornal, Bilhete manchado..."
-                  style={{
-                    width: "100%",
-                    padding: "0.4rem 0.6rem",
-                    borderRadius: "0.45rem",
-                    border: "1px solid var(--border-subtle)",
-                    backgroundColor: "var(--bg-elevated)",
-                    color: "var(--text-main)",
-                    fontSize: "0.9rem",
-                  }}
-                />
-              </div>
+            {/* Form nova pista – só para mestre */}
+            {isMestre && (
+              <form
+                onSubmit={handleCriarHandout}
+                style={{
+                  display: "flex",
+                  flexDirection: "column",
+                  gap: "0.6rem",
+                  marginBottom: "0.6rem",
+                }}
+              >
+                <div>
+                  <label
+                    htmlFor="tituloPista"
+                    style={{
+                      fontSize: "0.8rem",
+                      display: "block",
+                      marginBottom: "0.2rem",
+                    }}
+                  >
+                    Título da pista
+                  </label>
+                  <input
+                    id="tituloPista"
+                    type="text"
+                    value={novoTituloPista}
+                    onChange={(e) => setNovoTituloPista(e.target.value)}
+                    placeholder="Ex.: Recorte de jornal, Bilhete manchado..."
+                    style={{
+                      width: "100%",
+                      padding: "0.4rem 0.6rem",
+                      borderRadius: "0.45rem",
+                      border: "1px solid var(--border-subtle)",
+                      backgroundColor: "var(--bg-elevated)",
+                      color: "var(--text-main)",
+                      fontSize: "0.9rem",
+                    }}
+                  />
+                </div>
 
-              <div>
-                <label
-                  htmlFor="conteudoPista"
-                  style={{
-                    fontSize: "0.8rem",
-                    display: "block",
-                    marginBottom: "0.2rem",
-                  }}
-                >
-                  Conteúdo
-                </label>
-                <textarea
-                  id="conteudoPista"
-                  value={novoConteudoPista}
-                  onChange={(e) => setNovoConteudoPista(e.target.value)}
-                  placeholder="Texto da pista, descrição do documento, anotações suspeitas..."
-                  rows={3}
-                  style={{
-                    width: "100%",
-                    padding: "0.4rem 0.6rem",
-                    borderRadius: "0.45rem",
-                    border: "1px solid var(--border-subtle)",
-                    backgroundColor: "var(--bg-elevated)",
-                    color: "var(--text-main)",
-                    fontSize: "0.9rem",
-                    resize: "vertical",
-                  }}
-                />
-              </div>
+                <div>
+                  <label
+                    htmlFor="conteudoPista"
+                    style={{
+                      fontSize: "0.8rem",
+                      display: "block",
+                      marginBottom: "0.2rem",
+                    }}
+                  >
+                    Conteúdo
+                  </label>
+                  <textarea
+                    id="conteudoPista"
+                    value={novoConteudoPista}
+                    onChange={(e) => setNovoConteudoPista(e.target.value)}
+                    placeholder="Texto da pista, descrição do documento, anotações suspeitas..."
+                    rows={3}
+                    style={{
+                      width: "100%",
+                      padding: "0.4rem 0.6rem",
+                      borderRadius: "0.45rem",
+                      border: "1px solid var(--border-subtle)",
+                      backgroundColor: "var(--bg-elevated)",
+                      color: "var(--text-main)",
+                      fontSize: "0.9rem",
+                      resize: "vertical",
+                    }}
+                  />
+                </div>
 
-              {erroHandout && <div className="alert-danger">{erroHandout}</div>}
+                {erroHandout && <div className="alert-danger">{erroHandout}</div>}
 
-              <div>
-                <button type="submit" className="btn btn-primary">
-                  Adicionar pista
-                </button>
-              </div>
-            </form>
+                <div>
+                  <button type="submit" className="btn btn-primary">
+                    Adicionar pista
+                  </button>
+                </div>
+              </form>
+            )}
 
             {/* Lista de pistas */}
             {handouts.length === 0 ? (
               <p className="text-muted" style={{ fontSize: "0.85rem" }}>
-                Nenhuma pista cadastrada ainda. Use o formulário acima para
-                registrar documentos, bilhetes, recortes e qualquer evidência
-                que os jogadores encontrem.
+                Nenhuma pista cadastrada ainda.{" "}
+                {isMestre
+                  ? "Use o formulário acima para registrar documentos, bilhetes, recortes e qualquer evidência que os jogadores encontrem."
+                  : "O mestre ainda não cadastrou pistas para esta mesa."}
               </p>
             ) : (
               <ul
@@ -1185,18 +1227,20 @@ function MesaPage() {
                         {h.titulo}
                       </div>
 
-                      <button
-                        type="button"
-                        className="btn btn-ghost"
-                        onClick={() => removerHandout(h.id)}
-                        style={{
-                          padding: "0.15rem 0.45rem",
-                          fontSize: "0.7rem",
-                          borderRadius: "999px",
-                        }}
-                      >
-                        Remover
-                      </button>
+                      {isMestre && (
+                        <button
+                          type="button"
+                          className="btn btn-ghost"
+                          onClick={() => removerHandout(h.id)}
+                          style={{
+                            padding: "0.15rem 0.45rem",
+                            fontSize: "0.7rem",
+                            borderRadius: "999px",
+                          }}
+                        >
+                          Remover
+                        </button>
+                      )}
                     </div>
 
                     <div className="text-muted" style={{ fontSize: "0.8rem" }}>
