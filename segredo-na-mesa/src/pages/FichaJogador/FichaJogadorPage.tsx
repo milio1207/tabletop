@@ -14,26 +14,39 @@ type RouteParams = {
 
 function FichaJogadorPage() {
   const { mesaId, personagemId } = useParams<RouteParams>();
+
   const { log, rolar, limparLog } = useDice();
 
   const [mesaNome, setMesaNome] = useState<string>("");
   const [personagem, setPersonagem] = useState<Personagem | null>(null);
   const [handouts, setHandouts] = useState<Handout[]>([]);
+  const [carregando, setCarregando] = useState(true);
 
+  // Carrega mesa + personagem + handouts do localStorage
   useEffect(() => {
-    if (!mesaId || !personagemId) return;
+    if (!mesaId || !personagemId) {
+      setCarregando(false);
+      return;
+    }
 
     const mesa = buscarMesaPorId(mesaId);
-    if (!mesa) return;
+    if (!mesa) {
+      setCarregando(false);
+      return;
+    }
 
     setMesaNome(mesa.nome);
 
-    const dados = carregarDadosMesa(mesa.id);
-    const p = dados.personagens.find((x) => x.id === personagemId) ?? null;
-    setPersonagem(p);
-    setHandouts(dados.handouts);
+    const dados = carregarDadosMesa(mesaId);
+    const personagemEncontrado =
+      dados.personagens.find((p) => p.id === personagemId) ?? null;
+
+    setPersonagem(personagemEncontrado);
+    setHandouts(dados.handouts ?? []);
+    setCarregando(false);
   }, [mesaId, personagemId]);
 
+  // URL totalmente inválida
   if (!mesaId || !personagemId) {
     return (
       <section>
@@ -45,6 +58,19 @@ function FichaJogadorPage() {
     );
   }
 
+  // Enquanto carrega
+  if (carregando) {
+    return (
+      <section>
+        <h1>Carregando ficha...</h1>
+        <p className="text-muted" style={{ marginTop: "0.4rem" }}>
+          Buscando informações do personagem.
+        </p>
+      </section>
+    );
+  }
+
+  // Depois de carregar, mas não achou o personagem
   if (!personagem) {
     return (
       <section>
@@ -63,27 +89,30 @@ function FichaJogadorPage() {
     );
   }
 
-  function rolarTesteAtributo(atributo: "for" | "agi" | "int" | "pre" | "vig") {
-    if (!personagem) return; // garante pro TS e em runtime
+  // Rolar dados a partir dos atributos da ficha
+  function rolarTesteAtributo(
+    atributo: "for" | "agi" | "int" | "pre" | "vig"
+  ) {
+    if (!personagem) return;
 
     const labels: Record<typeof atributo, string> = {
-        for: "Força",
-        agi: "Agilidade",
-        int: "Intelecto",
-        pre: "Presença",
-        vig: "Vigor",
+      for: "Força",
+      agi: "Agilidade",
+      int: "Intelecto",
+      pre: "Presença",
+      vig: "Vigor",
     };
 
     const valorAtributo = personagem.atributos[atributo];
     const modificador =
-        typeof valorAtributo === "number" && Number.isFinite(valorAtributo)
+      typeof valorAtributo === "number" && Number.isFinite(valorAtributo)
         ? valorAtributo
         : 0;
 
     const expressao = modificador === 0 ? "1d20" : `1d20+${modificador}`;
 
     rolar(expressao, `Teste de ${labels[atributo]} - ${personagem.nome}`);
-    }
+  }
 
   return (
     <section style={{ display: "flex", flexDirection: "column", gap: "1rem" }}>
@@ -127,14 +156,14 @@ function FichaJogadorPage() {
         <div>
           <FichaPersonagem
             personagem={personagem}
-            // jogador só rola teste; não pode editar/remover aqui
+            // jogador só rola teste, não edita/remover
             onRolarTeste={rolarTesteAtributo}
           />
         </div>
 
-        {/* Lateral: dados + pistas (leitura) */}
+        {/* Lateral: histórico de dados + pistas em leitura */}
         <div style={{ display: "flex", flexDirection: "column", gap: "0.8rem" }}>
-          {/* Rolagem de dados */}
+          {/* Rolagens */}
           <div className="card">
             <h2 style={{ fontSize: "1rem", marginBottom: "0.6rem" }}>
               Rolagens desta sessão
@@ -215,7 +244,7 @@ function FichaJogadorPage() {
             )}
           </div>
 
-          {/* Pistas visíveis (somente leitura) */}
+          {/* Pistas da mesa (somente leitura) */}
           <div className="card-ghost">
             <h2 style={{ fontSize: "1rem", marginBottom: "0.5rem" }}>
               Pistas da mesa
