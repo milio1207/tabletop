@@ -1,1 +1,1 @@
-export { default } from "./entrarMesaPage";
+export { default } from "./EntrarMesaPage";
