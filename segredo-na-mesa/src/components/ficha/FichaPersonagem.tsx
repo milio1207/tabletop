@@ -2,11 +2,15 @@ import type { Personagem } from "../../domain/models/personagens";
 
 interface FichaPersonagemProps {
   personagem: Personagem;
+  onAlterarVida?: (delta: number) => void;
+  onAlterarSanidade?: (delta: number) => void;
 }
 
-export type PersonagemFicha = Personagem; // alias pra compatibilidade
-
-export function FichaPersonagem({ personagem }: FichaPersonagemProps) {
+export function FichaPersonagem({
+  personagem,
+  onAlterarVida,
+  onAlterarSanidade,
+}: FichaPersonagemProps) {
   const vidaPercent = Math.max(
     0,
     Math.min(100, (personagem.vidaAtual / personagem.vidaMaxima) * 100)
@@ -63,7 +67,7 @@ export function FichaPersonagem({ personagem }: FichaPersonagemProps) {
       </div>
 
       {/* Vida & Sanidade */}
-      <div style={{ display: "flex", flexDirection: "column", gap: "0.4rem" }}>
+      <div style={{ display: "flex", flexDirection: "column", gap: "0.5rem" }}>
         {/* Vida */}
         <div>
           <div
@@ -72,12 +76,49 @@ export function FichaPersonagem({ personagem }: FichaPersonagemProps) {
               justifyContent: "space-between",
               fontSize: "0.75rem",
               marginBottom: "0.15rem",
+              alignItems: "center",
+              gap: "0.4rem",
             }}
           >
             <span className="text-faded">Vida</span>
             <span>
               {personagem.vidaAtual}/{personagem.vidaMaxima}
             </span>
+
+            {onAlterarVida && (
+              <span
+                style={{
+                  display: "inline-flex",
+                  gap: "0.25rem",
+                  fontSize: "0.7rem",
+                }}
+              >
+                <button
+                  type="button"
+                  onClick={() => onAlterarVida(-1)}
+                  className="btn btn-ghost"
+                  style={{
+                    padding: "0.15rem 0.4rem",
+                    borderRadius: "999px",
+                    fontSize: "0.7rem",
+                  }}
+                >
+                  -1
+                </button>
+                <button
+                  type="button"
+                  onClick={() => onAlterarVida(+1)}
+                  className="btn btn-ghost"
+                  style={{
+                    padding: "0.15rem 0.4rem",
+                    borderRadius: "999px",
+                    fontSize: "0.7rem",
+                  }}
+                >
+                  +1
+                </button>
+              </span>
+            )}
           </div>
           <div
             style={{
@@ -107,12 +148,49 @@ export function FichaPersonagem({ personagem }: FichaPersonagemProps) {
               justifyContent: "space-between",
               fontSize: "0.75rem",
               marginBottom: "0.15rem",
+              alignItems: "center",
+              gap: "0.4rem",
             }}
           >
             <span className="text-faded">Sanidade</span>
             <span>
               {personagem.sanidadeAtual}/{personagem.sanidadeMaxima}
             </span>
+
+            {onAlterarSanidade && (
+              <span
+                style={{
+                  display: "inline-flex",
+                  gap: "0.25rem",
+                  fontSize: "0.7rem",
+                }}
+              >
+                <button
+                  type="button"
+                  onClick={() => onAlterarSanidade(-1)}
+                  className="btn btn-ghost"
+                  style={{
+                    padding: "0.15rem 0.4rem",
+                    borderRadius: "999px",
+                    fontSize: "0.7rem",
+                  }}
+                >
+                  -1
+                </button>
+                <button
+                  type="button"
+                  onClick={() => onAlterarSanidade(+1)}
+                  className="btn btn-ghost"
+                  style={{
+                    padding: "0.15rem 0.4rem",
+                    borderRadius: "999px",
+                    fontSize: "0.7rem",
+                  }}
+                >
+                  +1
+                </button>
+              </span>
+            )}
           </div>
           <div
             style={{

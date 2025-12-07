@@ -152,6 +152,38 @@ function MesaPage() {
     rolar("1d100", "Teste de loucura");
   }
 
+    function alterarVida(personagemId: string, delta: number) {
+    if (!mesa) return;
+
+    const atualizada = personagens.map((p) => {
+      if (p.id !== personagemId) return p;
+      const novaVida = Math.max(
+        0,
+        Math.min(p.vidaMaxima, p.vidaAtual + delta)
+      );
+      return { ...p, vidaAtual: novaVida };
+    });
+
+    setPersonagens(atualizada);
+    salvarPersonagensMesa(mesa.id, atualizada);
+  }
+
+  function alterarSanidade(personagemId: string, delta: number) {
+    if (!mesa) return;
+
+    const atualizada = personagens.map((p) => {
+      if (p.id !== personagemId) return p;
+      const novaSanidade = Math.max(
+        0,
+        Math.min(p.sanidadeMaxima, p.sanidadeAtual + delta)
+      );
+      return { ...p, sanidadeAtual: novaSanidade };
+    });
+
+    setPersonagens(atualizada);
+    salvarPersonagensMesa(mesa.id, atualizada);
+  }
+
   return (
     <section style={{ display: "flex", flexDirection: "column", gap: "1rem" }}>
       {/* Cabeçalho da mesa */}
@@ -337,7 +369,12 @@ function MesaPage() {
             </p>
           ) : (
             personagens.map((p) => (
-              <FichaPersonagem key={p.id} personagem={p} />
+              <FichaPersonagem
+                key={p.id}
+                personagem={p}
+                onAlterarVida={(delta) => alterarVida(p.id, delta)}
+                onAlterarSanidade={(delta) => alterarSanidade(p.id, delta)}
+              />
             ))
           )}
         </div>
