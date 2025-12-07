@@ -1,19 +1,17 @@
 import { useLocation, useParams } from "react-router-dom";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { buscarMesaPorId } from "../../domain/services/mesaService";
 import {
   FichaPersonagem,
-  type PersonagemFicha,
 } from "../../components/ficha/FichaPersonagem";
+import type { Personagem } from "../../domain/models/personagens";
+import type { Handout } from "../../domain/models/handout";
 import { useDice } from "../../hooks/useDice";
-
-// Tipo simples de handout/pista
-type Handout = {
-  id: string;
-  titulo: string;
-  conteudo: string;
-  criadoEm: string;
-};
+import {
+  carregarDadosMesa,
+  salvarPersonagensMesa,
+  salvarHandoutsMesa,
+} from "../../domain/services/mesaDadosService";
 
 function MesaPage() {
   const { mesaId } = useParams();
@@ -27,26 +25,9 @@ function MesaPage() {
   const [expressao, setExpressao] = useState("1d20");
   const [erroRolagem, setErroRolagem] = useState<string | null>(null);
 
-  // Fichas: começamos com uma personagem de exemplo (Helena)
-  const [personagens, setPersonagens] = useState<PersonagemFicha[]>([
-    {
-      id: crypto.randomUUID(),
-      nome: "Helena Cortez",
-      origem: "Ocultista",
-      jogador: "Jogador de Exemplo",
-      vidaAtual: 18,
-      vidaMaxima: 22,
-      sanidadeAtual: 24,
-      sanidadeMaxima: 30,
-      atributos: {
-        for: 1,
-        agi: 3,
-        int: 4,
-        pre: 2,
-        vig: 2,
-      },
-    },
-  ]);
+  // Fichas e handouts agora são carregadas/salvas via serviço
+  const [personagens, setPersonagens] = useState<Personagem[]>([]);
+  const [handouts, setHandouts] = useState<Handout[]>([]);
 
   // Form de novo personagem
   const [novoNome, setNovoNome] = useState("");
@@ -54,20 +35,18 @@ function MesaPage() {
   const [novoJogador, setNovoJogador] = useState("");
   const [erroFicha, setErroFicha] = useState<string | null>(null);
 
-  // Handouts / pistas
-  const [handouts, setHandouts] = useState<Handout[]>([
-    {
-      id: crypto.randomUUID(),
-      titulo: "Página arrancada de diário",
-      conteudo:
-        "Um trecho fala sobre sussurros vindos da floresta depois das duas da manhã. Há manchas escurecidas nas bordas.",
-      criadoEm: new Date().toISOString(),
-    },
-  ]);
-
+  // Form de nova pista
   const [novoTituloPista, setNovoTituloPista] = useState("");
   const [novoConteudoPista, setNovoConteudoPista] = useState("");
   const [erroHandout, setErroHandout] = useState<string | null>(null);
+
+  // Carregar dados da mesa do localStorage ao montar
+  useEffect(() => {
+    if (!mesa) return;
+    const dados = carregarDadosMesa(mesa.id);
+    setPersonagens(dados.personagens);
+    setHandouts(dados.handouts);
+  }, [mesa?.id]);
 
   if (!mesa) {
     return (
@@ -89,7 +68,9 @@ function MesaPage() {
       return;
     }
 
-    const novo: PersonagemFicha = {
+    if (!mesa) return; // segurança pra TS e em runtime
+
+    const novo: Personagem = {
       id: crypto.randomUUID(),
       nome: novoNome.trim(),
       origem: novaOrigem.trim(),
@@ -107,11 +88,15 @@ function MesaPage() {
       },
     };
 
-    setPersonagens((prev) => [...prev, novo]);
+    const atualizada = [...personagens, novo];
+    setPersonagens(atualizada);
+    salvarPersonagensMesa(mesa.id, atualizada);
+
     setNovoNome("");
     setNovaOrigem("");
     setNovoJogador("");
   }
+
 
   function handleCriarHandout(event: React.FormEvent) {
     event.preventDefault();
@@ -122,6 +107,8 @@ function MesaPage() {
       return;
     }
 
+    if (!mesa) return; // mesma proteção
+
     const novo: Handout = {
       id: crypto.randomUUID(),
       titulo: novoTituloPista.trim(),
@@ -129,10 +116,14 @@ function MesaPage() {
       criadoEm: new Date().toISOString(),
     };
 
-    setHandouts((prev) => [novo, ...prev]);
+    const atualizada = [novo, ...handouts];
+    setHandouts(atualizada);
+    salvarHandoutsMesa(mesa.id, atualizada);
+
     setNovoTituloPista("");
     setNovoConteudoPista("");
   }
+
 
   function handleRolarClick() {
     setErroRolagem(null);

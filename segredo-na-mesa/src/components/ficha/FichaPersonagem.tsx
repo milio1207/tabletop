@@ -1,26 +1,10 @@
-type Atributos = {
-  for: number;
-  agi: number;
-  int: number;
-  pre: number;
-  vig: number;
-};
-
-export type PersonagemFicha = {
-  id: string;
-  nome: string;
-  origem: string;
-  jogador?: string;
-  vidaAtual: number;
-  vidaMaxima: number;
-  sanidadeAtual: number;
-  sanidadeMaxima: number;
-  atributos: Atributos;
-};
+import type { Personagem } from "../../domain/models/personagens";
 
 interface FichaPersonagemProps {
-  personagem: PersonagemFicha;
+  personagem: Personagem;
 }
+
+export type PersonagemFicha = Personagem; // alias pra compatibilidade
 
 export function FichaPersonagem({ personagem }: FichaPersonagemProps) {
   const vidaPercent = Math.max(
@@ -192,7 +176,7 @@ export function FichaPersonagem({ personagem }: FichaPersonagemProps) {
             </div>
             <div style={{ fontSize: "0.95rem", fontWeight: 600 }}>
               {
-                // @ts-expect-error indexado dinamicamente
+                // @ts-expect-error indexação dinâmica
                 personagem.atributos[key]
               }
             </div>
