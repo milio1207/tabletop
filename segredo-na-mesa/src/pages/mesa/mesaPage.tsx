@@ -184,6 +184,32 @@ function MesaPage() {
     salvarPersonagensMesa(mesa.id, atualizada);
   }
 
+    function removerPersonagem(personagemId: string) {
+    if (!mesa) return;
+
+    const confirmar = window.confirm(
+      "Tem certeza que deseja remover este personagem da mesa?"
+    );
+    if (!confirmar) return;
+
+    const atualizada = personagens.filter((p) => p.id !== personagemId);
+    setPersonagens(atualizada);
+    salvarPersonagensMesa(mesa.id, atualizada);
+  }
+
+    function removerHandout(handoutId: string) {
+    if (!mesa) return;
+
+    const confirmar = window.confirm(
+      "Remover esta pista? Ela deixará de aparecer para a mesa."
+    );
+    if (!confirmar) return;
+
+    const atualizada = handouts.filter((h) => h.id !== handoutId);
+    setHandouts(atualizada);
+    salvarHandoutsMesa(mesa.id, atualizada);
+  }
+
   return (
     <section style={{ display: "flex", flexDirection: "column", gap: "1rem" }}>
       {/* Cabeçalho da mesa */}
@@ -374,6 +400,7 @@ function MesaPage() {
                 personagem={p}
                 onAlterarVida={(delta) => alterarVida(p.id, delta)}
                 onAlterarSanidade={(delta) => alterarSanidade(p.id, delta)}
+                onRemover={() => removerPersonagem(p.id)}
               />
             ))
           )}
@@ -658,18 +685,42 @@ function MesaPage() {
                   >
                     <div
                       style={{
-                        fontSize: "0.85rem",
-                        fontWeight: 600,
+                        display: "flex",
+                        justifyContent: "space-between",
+                        alignItems: "flex-start",
+                        gap: "0.5rem",
                         marginBottom: "0.15rem",
                       }}
                     >
-                      {h.titulo}
+                      <div
+                        style={{
+                          fontSize: "0.85rem",
+                          fontWeight: 600,
+                        }}
+                      >
+                        {h.titulo}
+                      </div>
+
+                      <button
+                        type="button"
+                        className="btn btn-ghost"
+                        onClick={() => removerHandout(h.id)}
+                        style={{
+                          padding: "0.15rem 0.45rem",
+                          fontSize: "0.7rem",
+                          borderRadius: "999px",
+                        }}
+                      >
+                        Remover
+                      </button>
                     </div>
+
                     <div className="text-muted" style={{ fontSize: "0.8rem" }}>
                       {h.conteudo}
                     </div>
                   </li>
                 ))}
+
               </ul>
             )}
           </div>

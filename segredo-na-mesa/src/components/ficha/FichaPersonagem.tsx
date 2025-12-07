@@ -4,12 +4,14 @@ interface FichaPersonagemProps {
   personagem: Personagem;
   onAlterarVida?: (delta: number) => void;
   onAlterarSanidade?: (delta: number) => void;
+  onRemover?: () => void;
 }
 
 export function FichaPersonagem({
   personagem,
   onAlterarVida,
   onAlterarSanidade,
+  onRemover,
 }: FichaPersonagemProps) {
   const vidaPercent = Math.max(
     0,
@@ -36,7 +38,7 @@ export function FichaPersonagem({
           display: "flex",
           justifyContent: "space-between",
           gap: "0.6rem",
-          alignItems: "baseline",
+          alignItems: "flex-start",
         }}
       >
         <div>
@@ -56,13 +58,37 @@ export function FichaPersonagem({
 
         <div
           style={{
-            fontSize: "0.7rem",
-            textTransform: "uppercase",
-            letterSpacing: "0.16em",
-            color: "var(--text-faded)",
+            display: "flex",
+            flexDirection: "column",
+            alignItems: "flex-end",
+            gap: "0.25rem",
           }}
         >
-          Personagem
+          <div
+            style={{
+              fontSize: "0.7rem",
+              textTransform: "uppercase",
+              letterSpacing: "0.16em",
+              color: "var(--text-faded)",
+            }}
+          >
+            Personagem
+          </div>
+
+          {onRemover && (
+            <button
+              type="button"
+              onClick={onRemover}
+              className="btn btn-ghost"
+              style={{
+                padding: "0.15rem 0.5rem",
+                fontSize: "0.7rem",
+                borderRadius: "999px",
+              }}
+            >
+              Remover
+            </button>
+          )}
         </div>
       </div>
 
