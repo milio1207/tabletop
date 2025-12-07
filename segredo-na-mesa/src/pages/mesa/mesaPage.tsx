@@ -1,3 +1,4 @@
+import { Link } from "react-router-dom";
 import { useLocation, useParams } from "react-router-dom";
 import { useEffect, useState } from "react";
 import type { FormEvent } from "react";
@@ -861,15 +862,30 @@ function MesaPage() {
             </p>
           ) : (
             personagens.map((p) => (
-              <FichaPersonagem
-                key={p.id}
-                personagem={p}
-                onAlterarVida={(delta) => alterarVida(p.id, delta)}
-                onAlterarSanidade={(delta) => alterarSanidade(p.id, delta)}
-                onRemover={() => removerPersonagem(p.id)}
-                onEditar={() => abrirEdicaoPersonagem(p)}
-                onRolarTeste={(atributo) => rolarTesteAtributo(p, atributo)}
-              />
+              <div key={p.id} style={{ display: "flex", flexDirection: "column", gap: "0.3rem" }}>
+                <FichaPersonagem
+                  personagem={p}
+                  onAlterarVida={(delta) => alterarVida(p.id, delta)}
+                  onAlterarSanidade={(delta) => alterarSanidade(p.id, delta)}
+                  onRemover={() => removerPersonagem(p.id)}
+                  onEditar={() => abrirEdicaoPersonagem(p)}
+                  onRolarTeste={(atributo) => rolarTesteAtributo(p, atributo)}
+                />
+
+                <div
+                  className="text-muted"
+                  style={{ fontSize: "0.75rem", display: "flex", justifyContent: "flex-end" }}
+                >
+                  <span style={{ marginRight: "0.35rem" }}>Link do jogador:</span>
+                  <Link
+                    to={`/mesa/${mesa.id}/personagem/${p.id}`}
+                    className="link"
+                    style={{ fontFamily: "monospace", fontSize: "0.75rem" }}
+                  >
+                    /mesa/{mesa.id}/personagem/{p.id}
+                  </Link>
+                </div>
+              </div>
             ))
           )}
         </div>
