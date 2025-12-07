@@ -11,6 +11,7 @@ import {
   carregarDadosMesa,
   salvarPersonagensMesa,
   salvarHandoutsMesa,
+  salvarNotasMestre,
 } from "../../domain/services/mesaDadosService";
 
 function MesaPage() {
@@ -55,13 +56,17 @@ function MesaPage() {
   const [editVig, setEditVig] = useState("");
   const [erroEdicaoFicha, setErroEdicaoFicha] = useState<string | null>(null);
 
+  const [notasMestre, setNotasMestre] = useState("");
+
   // Carregar dados da mesa do localStorage ao montar
-  useEffect(() => {
-    if (!mesa) return;
-    const dados = carregarDadosMesa(mesa.id);
-    setPersonagens(dados.personagens);
-    setHandouts(dados.handouts);
-  }, [mesa?.id]);
+    useEffect(() => {
+      if (!mesa) return;
+      const dados = carregarDadosMesa(mesa.id);
+      setPersonagens(dados.personagens);
+      setHandouts(dados.handouts);
+      setNotasMestre(dados.notasMestre ?? "");
+    }, [mesa?.id]);
+
 
   if (!mesa) {
     return (
@@ -75,6 +80,12 @@ function MesaPage() {
   }
 
   // --- CRIAÇÃO DE PERSONAGEM ---
+
+    function handleAlterarNotasMestre(texto: string) {
+      setNotasMestre(texto);
+      if (!mesa) return;
+      salvarNotasMestre(mesa.id, texto);
+    }
 
   function handleCriarPersonagem(event: FormEvent) {
     event.preventDefault();
@@ -879,6 +890,7 @@ function MesaPage() {
                   <span style={{ marginRight: "0.35rem" }}>Link do jogador:</span>
                   <Link
                     to={`/mesa/${mesa.id}/personagem/${p.id}`}
+                    state={{ personagem: p }}
                     className="link"
                     style={{ fontFamily: "monospace", fontSize: "0.75rem" }}
                   >
@@ -999,7 +1011,8 @@ function MesaPage() {
 
               {log.length === 0 ? (
                 <p className="text-muted" style={{ fontSize: "0.8rem" }}>
-                  Nenhuma rolagem ainda. Use os botões acima para testar.
+                  Nenhuma rolagem ainda. Use os botões acima para testar ou clique em
+                  um atributo da ficha.
                 </p>
               ) : (
                 <ul
@@ -1029,10 +1042,7 @@ function MesaPage() {
                           {entrada.resultadoTotal}
                         </span>
                         {entrada.contexto && (
-                          <span className="text-faded">
-                            {" "}
-                            • {entrada.contexto}
-                          </span>
+                          <span className="text-faded"> • {entrada.contexto}</span>
                         )}
                       </div>
                       {entrada.dados.length > 1 && (
@@ -1140,9 +1150,9 @@ function MesaPage() {
             {/* Lista de pistas */}
             {handouts.length === 0 ? (
               <p className="text-muted" style={{ fontSize: "0.85rem" }}>
-                Nenhuma pista cadastrada ainda. Use o formulário acima para
-                registrar documentos, bilhetes, recortes e qualquer evidência
-                que os jogadores encontrem.
+                Nenhuma pista cadastrada ainda. Use o formulário acima para registrar
+                documentos, bilhetes, recortes e qualquer evidência que os jogadores
+                encontrem.
               </p>
             ) : (
               <ul
@@ -1207,7 +1217,40 @@ function MesaPage() {
               </ul>
             )}
           </div>
+
+          {/* Anotações do mestre */}
+          <div className="card-ghost">
+            <h2 style={{ fontSize: "1rem", marginBottom: "0.5rem" }}>
+              Anotações do mestre
+            </h2>
+            <p
+              className="text-muted"
+              style={{ fontSize: "0.8rem", marginBottom: "0.4rem" }}
+            >
+              Use este espaço para registrar ideias, revelações futuras, segredos
+              dos NPCs e qualquer detalhe que os jogadores ainda não sabem.
+            </p>
+
+            <textarea
+              value={notasMestre}
+              onChange={(e) => handleAlterarNotasMestre(e.target.value)}
+              rows={6}
+              placeholder="Ex.: O vilão principal é o padre, a criatura aparece na sessão 3, pistas falsas possíveis..."
+              style={{
+                width: "100%",
+                padding: "0.5rem 0.6rem",
+                borderRadius: "0.5rem",
+                border: "1px solid var(--border-subtle)",
+                backgroundColor: "var(--bg-elevated)",
+                color: "var(--text-main)",
+                fontSize: "0.9rem",
+                resize: "vertical",
+                lineHeight: 1.4,
+              }}
+            />
+          </div>
         </div>
+
       </div>
     </section>
   );

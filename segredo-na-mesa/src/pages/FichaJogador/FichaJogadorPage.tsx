@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { useParams, Link } from "react-router-dom";
+import { useParams, Link, useLocation } from "react-router-dom";
 import { buscarMesaPorId } from "../../domain/services/mesaService";
 import { carregarDadosMesa } from "../../domain/services/mesaDadosService";
 import { FichaPersonagem } from "../../components/ficha/FichaPersonagem";
@@ -12,28 +12,61 @@ type RouteParams = {
   personagemId?: string;
 };
 
+type LocationState = {
+  personagem?: Personagem;
+} | null;
+
 function FichaJogadorPage() {
   const { mesaId, personagemId } = useParams<RouteParams>();
+  const location = useLocation() as { state: LocationState };
+
   const { log, rolar, limparLog } = useDice();
 
   const [mesaNome, setMesaNome] = useState<string>("");
   const [personagem, setPersonagem] = useState<Personagem | null>(null);
   const [handouts, setHandouts] = useState<Handout[]>([]);
+  const [carregando, setCarregando] = useState(true);
 
+  // Carregar dados (mesa + personagem + handouts)
   useEffect(() => {
-    if (!mesaId || !personagemId) return;
+    async function carregar() {
+      if (!mesaId) {
+        setCarregando(false);
+        return;
+      }
 
-    const mesa = buscarMesaPorId(mesaId);
-    if (!mesa) return;
+      const mesa = buscarMesaPorId(mesaId);
+      if (!mesa) {
+        setCarregando(false);
+        return;
+      }
 
-    setMesaNome(mesa.nome);
+      setMesaNome(mesa.nome);
 
-    const dados = carregarDadosMesa(mesa.id);
-    const p = dados.personagens.find((x) => x.id === personagemId) ?? null;
-    setPersonagem(p);
-    setHandouts(dados.handouts);
-  }, [mesaId, personagemId]);
+      const dados = carregarDadosMesa(mesa.id);
+      setHandouts(dados.handouts ?? []);
 
+      // 1) Tenta pegar o personagem diretamente do state da navegação
+      if (location.state?.personagem) {
+        setPersonagem(location.state.personagem);
+        setCarregando(false);
+        return;
+      }
+
+      // 2) Se não tiver no state, tenta buscar pelo ID na lista salva
+      if (personagemId) {
+        const p =
+          dados.personagens.find((x) => x.id === personagemId) ?? null;
+        setPersonagem(p);
+      }
+
+      setCarregando(false);
+    }
+
+    carregar();
+  }, [mesaId, personagemId, location.state?.personagem]);
+
+  // Link completamente inválido
   if (!mesaId || !personagemId) {
     return (
       <section>
@@ -45,6 +78,19 @@ function FichaJogadorPage() {
     );
   }
 
+  // Enquanto está carregando dados
+  if (carregando) {
+    return (
+      <section>
+        <h1>Carregando ficha...</h1>
+        <p className="text-muted" style={{ marginTop: "0.4rem" }}>
+          Buscando informações do personagem na mesa.
+        </p>
+      </section>
+    );
+  }
+
+  // Depois de carregar, mas não achou o personagem
   if (!personagem) {
     return (
       <section>
@@ -57,33 +103,36 @@ function FichaJogadorPage() {
           <Link to={`/mesa/${mesaId}`} className="link">
             tela da mesa
           </Link>{" "}
-          e confira se a ficha ainda existe.
+          e confira se a ficha ainda existe ou crie uma nova ficha.
         </p>
       </section>
     );
   }
 
-  function rolarTesteAtributo(atributo: "for" | "agi" | "int" | "pre" | "vig") {
-    if (!personagem) return; // garante pro TS e em runtime
+  function rolarTesteAtributo(
+  atributo: "for" | "agi" | "int" | "pre" | "vig"
+) {
+  if (!personagem) return; // garante que não é null
 
-    const labels: Record<typeof atributo, string> = {
-        for: "Força",
-        agi: "Agilidade",
-        int: "Intelecto",
-        pre: "Presença",
-        vig: "Vigor",
-    };
+  const labels: Record<typeof atributo, string> = {
+    for: "Força",
+    agi: "Agilidade",
+    int: "Intelecto",
+    pre: "Presença",
+    vig: "Vigor",
+  };
 
-    const valorAtributo = personagem.atributos[atributo];
-    const modificador =
-        typeof valorAtributo === "number" && Number.isFinite(valorAtributo)
-        ? valorAtributo
-        : 0;
+  const valorAtributo = personagem.atributos[atributo];
+  const modificador =
+    typeof valorAtributo === "number" && Number.isFinite(valorAtributo)
+      ? valorAtributo
+      : 0;
 
-    const expressao = modificador === 0 ? "1d20" : `1d20+${modificador}`;
+  const expressao = modificador === 0 ? "1d20" : `1d20+${modificador}`;
 
-    rolar(expressao, `Teste de ${labels[atributo]} - ${personagem.nome}`);
-    }
+  rolar(expressao, `Teste de ${labels[atributo]} - ${personagem.nome}`);
+}
+
 
   return (
     <section style={{ display: "flex", flexDirection: "column", gap: "1rem" }}>
@@ -127,7 +176,6 @@ function FichaJogadorPage() {
         <div>
           <FichaPersonagem
             personagem={personagem}
-            // jogador só rola teste; não pode editar/remover aqui
             onRolarTeste={rolarTesteAtributo}
           />
         </div>

@@ -1,120 +1,107 @@
-// src/domain/services/mesaDadosService.ts
 import type { Personagem } from "../models/personagens";
 import type { Handout } from "../models/handout";
 
 const STORAGE_KEY = "segredo-na-mesa:mesa-dados";
 
-type MesaDados = {
-  mesaId: string;
+export interface DadosMesa {
   personagens: Personagem[];
   handouts: Handout[];
-};
-
-function carregarTodas(): MesaDados[] {
-  if (typeof window === "undefined") return [];
-
-  try {
-    const raw = window.localStorage.getItem(STORAGE_KEY);
-    if (!raw) return [];
-    const parsed = JSON.parse(raw) as MesaDados[];
-    if (!Array.isArray(parsed)) return [];
-    return parsed;
-  } catch {
-    return [];
-  }
+  notasMestre: string;
 }
 
-function salvarTodas(lista: MesaDados[]) {
+type BancoMesas = Record<string, DadosMesa>;
+
+function carregarBanco(): BancoMesas {
+  if (typeof window === "undefined") return {};
+
+  const raw = localStorage.getItem(STORAGE_KEY);
+  if (!raw) return {};
+
+  try {
+    const parsed = JSON.parse(raw);
+    if (parsed && typeof parsed === "object") {
+      return parsed as BancoMesas;
+    }
+  } catch {
+    // se der erro, zera o banco
+  }
+
+  return {};
+}
+
+function salvarBanco(banco: BancoMesas) {
   if (typeof window === "undefined") return;
-  try {
-    window.localStorage.setItem(STORAGE_KEY, JSON.stringify(lista));
-  } catch {
-    // ignora erros de quota etc por enquanto
-  }
+  localStorage.setItem(STORAGE_KEY, JSON.stringify(banco));
 }
 
-function obterIndexMesa(lista: MesaDados[], mesaId: string) {
-  return lista.findIndex((m) => m.mesaId === mesaId);
-}
+export function carregarDadosMesa(mesaId: string): DadosMesa {
+  const banco = carregarBanco();
+  const dados = banco[mesaId];
 
-/**
- * Carrega os dados (fichas + handouts) de uma mesa.
- * Se não existir ainda, cria com um conteúdo inicial "dramático".
- */
-export function carregarDadosMesa(mesaId: string): MesaDados {
-  let lista = carregarTodas();
-  const idx = obterIndexMesa(lista, mesaId);
-
-  if (idx >= 0) {
-    return lista[idx];
-  }
-
-  // se não existir, cria um default com 1 ficha e 1 pista de exemplo
-  const novaMesaDados: MesaDados = {
-    mesaId,
-    personagens: [
-      {
-        id: crypto.randomUUID(),
-        nome: "Helena Cortez",
-        origem: "Ocultista",
-        jogador: "Jogador de Exemplo",
-        vidaAtual: 18,
-        vidaMaxima: 22,
-        sanidadeAtual: 24,
-        sanidadeMaxima: 30,
-        atributos: {
-          for: 1,
-          agi: 3,
-          int: 4,
-          pre: 2,
-          vig: 2,
-        },
-      },
-    ],
-    handouts: [
-      {
-        id: crypto.randomUUID(),
-        titulo: "Página arrancada de diário",
-        conteudo:
-          "Um trecho fala sobre sussurros vindos da floresta depois das duas da manhã. Há manchas escurecidas nas bordas.",
-        criadoEm: new Date().toISOString(),
-      },
-    ],
-  };
-
-  lista.push(novaMesaDados);
-  salvarTodas(lista);
-  return novaMesaDados;
-}
-
-export function salvarPersonagensMesa(mesaId: string, personagens: Personagem[]) {
-  let lista = carregarTodas();
-  const idx = obterIndexMesa(lista, mesaId);
-
-  if (idx === -1) {
-    lista.push({ mesaId, personagens, handouts: [] });
-  } else {
-    lista[idx] = {
-      ...lista[idx],
-      personagens,
+  if (!dados) {
+    return {
+      personagens: [],
+      handouts: [],
+      notasMestre: "",
     };
   }
 
-  salvarTodas(lista);
+  return {
+    personagens: dados.personagens ?? [],
+    handouts: dados.handouts ?? [],
+    notasMestre: dados.notasMestre ?? "",
+  };
+}
+
+export function salvarPersonagensMesa(
+  mesaId: string,
+  personagens: Personagem[]
+) {
+  const banco = carregarBanco();
+  const atual: DadosMesa =
+    banco[mesaId] ?? { personagens: [], handouts: [], notasMestre: "" };
+
+  banco[mesaId] = {
+    ...atual,
+    personagens,
+  };
+
+  salvarBanco(banco);
 }
 
 export function salvarHandoutsMesa(mesaId: string, handouts: Handout[]) {
-  let lista = carregarTodas();
-  const idx = obterIndexMesa(lista, mesaId);
+  const banco = carregarBanco();
+  const atual: DadosMesa =
+    banco[mesaId] ?? { personagens: [], handouts: [], notasMestre: "" };
 
-  if (idx === -1) {
-    lista.push({ mesaId, personagens: [], handouts });
-  } else {
-    lista[idx] = {
-      ...lista[idx],
-      handouts,
-    };
+  banco[mesaId] = {
+    ...atual,
+    handouts,
+  };
+
+  salvarBanco(banco);
+}
+
+export function salvarNotasMestre(mesaId: string, notas: string) {
+  const banco = carregarBanco();
+  const atual: DadosMesa =
+    banco[mesaId] ?? { personagens: [], handouts: [], notasMestre: "" };
+
+  banco[mesaId] = {
+    ...atual,
+    notasMestre: notas,
+  };
+
+  salvarBanco(banco);
+}
+
+/**
+ * Opcional: limpar todos os dados (se quiser um botão de debug depois)
+ */
+export function limparDadosMesa(mesaId: string) {
+  const banco = carregarBanco();
+  if (banco[mesaId]) {
+    delete banco[mesaId];
+    salvarBanco(banco);
   }
-
-  salvarTodas(lista);
 }
