@@ -1,9 +1,7 @@
 import { useLocation, useParams } from "react-router-dom";
 import { useEffect, useState } from "react";
 import { buscarMesaPorId } from "../../domain/services/mesaService";
-import {
-  FichaPersonagem,
-} from "../../components/ficha/FichaPersonagem";
+import { FichaPersonagem } from "../../components/ficha/FichaPersonagem";
 import type { Personagem } from "../../domain/models/personagens";
 import type { Handout } from "../../domain/models/handout";
 import { useDice } from "../../hooks/useDice";
@@ -25,7 +23,7 @@ function MesaPage() {
   const [expressao, setExpressao] = useState("1d20");
   const [erroRolagem, setErroRolagem] = useState<string | null>(null);
 
-  // Fichas e handouts agora são carregadas/salvas via serviço
+  // Fichas e handouts
   const [personagens, setPersonagens] = useState<Personagem[]>([]);
   const [handouts, setHandouts] = useState<Handout[]>([]);
 
@@ -39,6 +37,20 @@ function MesaPage() {
   const [novoTituloPista, setNovoTituloPista] = useState("");
   const [novoConteudoPista, setNovoConteudoPista] = useState("");
   const [erroHandout, setErroHandout] = useState<string | null>(null);
+
+  // Edição de personagem
+  const [personagemEditando, setPersonagemEditando] = useState<Personagem | null>(null);
+  const [editNome, setEditNome] = useState("");
+  const [editOrigem, setEditOrigem] = useState("");
+  const [editJogador, setEditJogador] = useState("");
+  const [editVidaMax, setEditVidaMax] = useState("");
+  const [editSanMax, setEditSanMax] = useState("");
+  const [editFor, setEditFor] = useState("");
+  const [editAgi, setEditAgi] = useState("");
+  const [editInt, setEditInt] = useState("");
+  const [editPre, setEditPre] = useState("");
+  const [editVig, setEditVig] = useState("");
+  const [erroEdicaoFicha, setErroEdicaoFicha] = useState<string | null>(null);
 
   // Carregar dados da mesa do localStorage ao montar
   useEffect(() => {
@@ -59,6 +71,8 @@ function MesaPage() {
     );
   }
 
+  // --- CRIAÇÃO DE PERSONAGEM ---
+
   function handleCriarPersonagem(event: React.FormEvent) {
     event.preventDefault();
     setErroFicha(null);
@@ -68,7 +82,7 @@ function MesaPage() {
       return;
     }
 
-    if (!mesa) return; // segurança pra TS e em runtime
+    if (!mesa) return;
 
     const novo: Personagem = {
       id: crypto.randomUUID(),
@@ -97,62 +111,87 @@ function MesaPage() {
     setNovoJogador("");
   }
 
+  // --- EDIÇÃO DE PERSONAGEM ---
 
-  function handleCriarHandout(event: React.FormEvent) {
+  function abrirEdicaoPersonagem(p: Personagem) {
+    setPersonagemEditando(p);
+    setEditNome(p.nome);
+    setEditOrigem(p.origem);
+    setEditJogador(p.jogador ?? "");
+    setEditVidaMax(String(p.vidaMaxima));
+    setEditSanMax(String(p.sanidadeMaxima));
+    setEditFor(String(p.atributos.for));
+    setEditAgi(String(p.atributos.agi));
+    setEditInt(String(p.atributos.int));
+    setEditPre(String(p.atributos.pre));
+    setEditVig(String(p.atributos.vig));
+    setErroEdicaoFicha(null);
+  }
+
+  function cancelarEdicaoPersonagem() {
+    setPersonagemEditando(null);
+    setErroEdicaoFicha(null);
+  }
+
+  function salvarEdicaoPersonagem(event: React.FormEvent) {
     event.preventDefault();
-    setErroHandout(null);
+    if (!personagemEditando || !mesa) return;
 
-    if (!novoTituloPista.trim() || !novoConteudoPista.trim()) {
-      setErroHandout("Dê um título e um conteúdo para a pista.");
+    setErroEdicaoFicha(null);
+
+    if (!editNome.trim() || !editOrigem.trim()) {
+      setErroEdicaoFicha("Nome e origem são obrigatórios.");
       return;
     }
 
-    if (!mesa) return; // mesma proteção
+    const vidaMax = Number.parseInt(editVidaMax, 10);
+    const sanMax = Number.parseInt(editSanMax, 10);
+    const aFor = Number.parseInt(editFor, 10);
+    const aAgi = Number.parseInt(editAgi, 10);
+    const aInt = Number.parseInt(editInt, 10);
+    const aPre = Number.parseInt(editPre, 10);
+    const aVig = Number.parseInt(editVig, 10);
 
-    const novo: Handout = {
-      id: crypto.randomUUID(),
-      titulo: novoTituloPista.trim(),
-      conteudo: novoConteudoPista.trim(),
-      criadoEm: new Date().toISOString(),
+    if (
+      Number.isNaN(vidaMax) ||
+      Number.isNaN(sanMax) ||
+      vidaMax <= 0 ||
+      sanMax <= 0
+    ) {
+      setErroEdicaoFicha("Vida máxima e sanidade máxima devem ser maiores que zero.");
+      return;
+    }
+
+    const atualizado: Personagem = {
+      ...personagemEditando,
+      nome: editNome.trim(),
+      origem: editOrigem.trim(),
+      jogador: editJogador.trim() || undefined,
+      vidaMaxima: vidaMax,
+      sanidadeMaxima: sanMax,
+      vidaAtual: Math.min(personagemEditando.vidaAtual, vidaMax),
+      sanidadeAtual: Math.min(personagemEditando.sanidadeAtual, sanMax),
+      atributos: {
+        for: Number.isNaN(aFor) ? personagemEditando.atributos.for : aFor,
+        agi: Number.isNaN(aAgi) ? personagemEditando.atributos.agi : aAgi,
+        int: Number.isNaN(aInt) ? personagemEditando.atributos.int : aInt,
+        pre: Number.isNaN(aPre) ? personagemEditando.atributos.pre : aPre,
+        vig: Number.isNaN(aVig) ? personagemEditando.atributos.vig : aVig,
+      },
     };
 
-    const atualizada = [novo, ...handouts];
-    setHandouts(atualizada);
-    salvarHandoutsMesa(mesa.id, atualizada);
+    const listaAtualizada = personagens.map((p) =>
+      p.id === atualizado.id ? atualizado : p
+    );
 
-    setNovoTituloPista("");
-    setNovoConteudoPista("");
+    setPersonagens(listaAtualizada);
+    salvarPersonagensMesa(mesa.id, listaAtualizada);
+    setPersonagemEditando(null);
   }
 
+  // --- ALTERAR VIDA / SANIDADE ---
 
-  function handleRolarClick() {
-    setErroRolagem(null);
-    try {
-      if (!expressao.trim()) {
-        setErroRolagem("Digite uma expressão de dado, como 1d20 ou 3d6+2.");
-        return;
-      }
-      rolar(expressao, "Rolagem manual");
-    } catch (e) {
-      setErroRolagem(
-        e instanceof Error
-          ? e.message
-          : "Erro ao rolar dados. Verifique a expressão."
-      );
-    }
-  }
-
-  function handleRolarD20() {
-    setErroRolagem(null);
-    rolar("1d20", "Teste");
-  }
-
-  function handleRolarD100() {
-    setErroRolagem(null);
-    rolar("1d100", "Teste de loucura");
-  }
-
-    function alterarVida(personagemId: string, delta: number) {
+  function alterarVida(personagemId: string, delta: number) {
     if (!mesa) return;
 
     const atualizada = personagens.map((p) => {
@@ -184,7 +223,7 @@ function MesaPage() {
     salvarPersonagensMesa(mesa.id, atualizada);
   }
 
-    function removerPersonagem(personagemId: string) {
+  function removerPersonagem(personagemId: string) {
     if (!mesa) return;
 
     const confirmar = window.confirm(
@@ -195,9 +234,41 @@ function MesaPage() {
     const atualizada = personagens.filter((p) => p.id !== personagemId);
     setPersonagens(atualizada);
     salvarPersonagensMesa(mesa.id, atualizada);
+
+    if (personagemEditando && personagemEditando.id === personagemId) {
+      setPersonagemEditando(null);
+    }
   }
 
-    function removerHandout(handoutId: string) {
+  // --- HANDOUTS ---
+
+  function handleCriarHandout(event: React.FormEvent) {
+    event.preventDefault();
+    setErroHandout(null);
+
+    if (!novoTituloPista.trim() || !novoConteudoPista.trim()) {
+      setErroHandout("Dê um título e um conteúdo para a pista.");
+      return;
+    }
+
+    if (!mesa) return;
+
+    const novo: Handout = {
+      id: crypto.randomUUID(),
+      titulo: novoTituloPista.trim(),
+      conteudo: novoConteudoPista.trim(),
+      criadoEm: new Date().toISOString(),
+    };
+
+    const atualizada = [novo, ...handouts];
+    setHandouts(atualizada);
+    salvarHandoutsMesa(mesa.id, atualizada);
+
+    setNovoTituloPista("");
+    setNovoConteudoPista("");
+  }
+
+  function removerHandout(handoutId: string) {
     if (!mesa) return;
 
     const confirmar = window.confirm(
@@ -209,6 +280,37 @@ function MesaPage() {
     setHandouts(atualizada);
     salvarHandoutsMesa(mesa.id, atualizada);
   }
+
+  // --- ROLAGENS ---
+
+  function handleRolarClick() {
+    setErroRolagem(null);
+    try {
+      if (!expressao.trim()) {
+        setErroRolagem("Digite uma expressão de dado, como 1d20 ou 3d6+2.");
+        return;
+      }
+      rolar(expressao, "Rolagem manual");
+    } catch (e) {
+      setErroRolagem(
+        e instanceof Error
+          ? e.message
+          : "Erro ao rolar dados. Verifique a expressão."
+      );
+    }
+  }
+
+  function handleRolarD20() {
+    setErroRolagem(null);
+    rolar("1d20", "Teste");
+  }
+
+  function handleRolarD100() {
+    setErroRolagem(null);
+    rolar("1d100", "Teste de loucura");
+  }
+
+  // --- RENDER ---
 
   return (
     <section style={{ display: "flex", flexDirection: "column", gap: "1rem" }}>
@@ -387,6 +489,347 @@ function MesaPage() {
             </form>
           </div>
 
+          {/* Form de edição de personagem */}
+          {personagemEditando && (
+            <div className="card-ghost" style={{ padding: "0.9rem 1rem" }}>
+              <form
+                onSubmit={salvarEdicaoPersonagem}
+                style={{
+                  display: "flex",
+                  flexDirection: "column",
+                  gap: "0.6rem",
+                }}
+              >
+                <div
+                  style={{
+                    fontSize: "0.8rem",
+                    textTransform: "uppercase",
+                    letterSpacing: "0.14em",
+                    color: "var(--text-faded)",
+                    marginBottom: "0.2rem",
+                  }}
+                >
+                  Editar ficha: {personagemEditando.nome}
+                </div>
+
+                <div>
+                  <label
+                    htmlFor="editNome"
+                    style={{
+                      fontSize: "0.8rem",
+                      display: "block",
+                      marginBottom: "0.2rem",
+                    }}
+                  >
+                    Nome
+                  </label>
+                  <input
+                    id="editNome"
+                    type="text"
+                    value={editNome}
+                    onChange={(e) => setEditNome(e.target.value)}
+                    style={{
+                      width: "100%",
+                      padding: "0.4rem 0.6rem",
+                      borderRadius: "0.45rem",
+                      border: "1px solid var(--border-subtle)",
+                      backgroundColor: "var(--bg-elevated)",
+                      color: "var(--text-main)",
+                      fontSize: "0.9rem",
+                    }}
+                  />
+                </div>
+
+                <div>
+                  <label
+                    htmlFor="editOrigem"
+                    style={{
+                      fontSize: "0.8rem",
+                      display: "block",
+                      marginBottom: "0.2rem",
+                    }}
+                  >
+                    Origem
+                  </label>
+                  <input
+                    id="editOrigem"
+                    type="text"
+                    value={editOrigem}
+                    onChange={(e) => setEditOrigem(e.target.value)}
+                    style={{
+                      width: "100%",
+                      padding: "0.4rem 0.6rem",
+                      borderRadius: "0.45rem",
+                      border: "1px solid var(--border-subtle)",
+                      backgroundColor: "var(--bg-elevated)",
+                      color: "var(--text-main)",
+                      fontSize: "0.9rem",
+                    }}
+                  />
+                </div>
+
+                <div>
+                  <label
+                    htmlFor="editJogador"
+                    style={{
+                      fontSize: "0.8rem",
+                      display: "block",
+                      marginBottom: "0.2rem",
+                    }}
+                  >
+                    Nome do jogador (opcional)
+                  </label>
+                  <input
+                    id="editJogador"
+                    type="text"
+                    value={editJogador}
+                    onChange={(e) => setEditJogador(e.target.value)}
+                    style={{
+                      width: "100%",
+                      padding: "0.4rem 0.6rem",
+                      borderRadius: "0.45rem",
+                      border: "1px solid var(--border-subtle)",
+                      backgroundColor: "var(--bg-elevated)",
+                      color: "var(--text-main)",
+                      fontSize: "0.9rem",
+                    }}
+                  />
+                </div>
+
+                <div
+                  style={{
+                    display: "grid",
+                    gridTemplateColumns: "repeat(2, minmax(0, 1fr))",
+                    gap: "0.6rem",
+                  }}
+                >
+                  <div>
+                    <label
+                      htmlFor="editVidaMax"
+                      style={{
+                        fontSize: "0.8rem",
+                        display: "block",
+                        marginBottom: "0.2rem",
+                      }}
+                    >
+                      Vida máxima
+                    </label>
+                    <input
+                      id="editVidaMax"
+                      type="number"
+                      value={editVidaMax}
+                      onChange={(e) => setEditVidaMax(e.target.value)}
+                      style={{
+                        width: "100%",
+                        padding: "0.35rem 0.6rem",
+                        borderRadius: "0.45rem",
+                        border: "1px solid var(--border-subtle)",
+                        backgroundColor: "var(--bg-elevated)",
+                        color: "var(--text-main)",
+                        fontSize: "0.9rem",
+                      }}
+                    />
+                  </div>
+                  <div>
+                    <label
+                      htmlFor="editSanMax"
+                      style={{
+                        fontSize: "0.8rem",
+                        display: "block",
+                        marginBottom: "0.2rem",
+                      }}
+                    >
+                      Sanidade máxima
+                    </label>
+                    <input
+                      id="editSanMax"
+                      type="number"
+                      value={editSanMax}
+                      onChange={(e) => setEditSanMax(e.target.value)}
+                      style={{
+                        width: "100%",
+                        padding: "0.35rem 0.6rem",
+                        borderRadius: "0.45rem",
+                        border: "1px solid var(--border-subtle)",
+                        backgroundColor: "var(--bg-elevated)",
+                        color: "var(--text-main)",
+                        fontSize: "0.9rem",
+                      }}
+                    />
+                  </div>
+                </div>
+
+                <div
+                  style={{
+                    display: "grid",
+                    gridTemplateColumns: "repeat(5, minmax(0, 1fr))",
+                    gap: "0.4rem",
+                  }}
+                >
+                  <div>
+                    <label
+                      htmlFor="editFor"
+                      style={{
+                        fontSize: "0.7rem",
+                        display: "block",
+                        marginBottom: "0.15rem",
+                      }}
+                    >
+                      FOR
+                    </label>
+                    <input
+                      id="editFor"
+                      type="number"
+                      value={editFor}
+                      onChange={(e) => setEditFor(e.target.value)}
+                      style={{
+                        width: "100%",
+                        padding: "0.3rem 0.4rem",
+                        borderRadius: "0.45rem",
+                        border: "1px solid var(--border-subtle)",
+                        backgroundColor: "var(--bg-elevated)",
+                        color: "var(--text-main)",
+                        fontSize: "0.8rem",
+                      }}
+                    />
+                  </div>
+                  <div>
+                    <label
+                      htmlFor="editAgi"
+                      style={{
+                        fontSize: "0.7rem",
+                        display: "block",
+                        marginBottom: "0.15rem",
+                      }}
+                    >
+                      AGI
+                    </label>
+                    <input
+                      id="editAgi"
+                      type="number"
+                      value={editAgi}
+                      onChange={(e) => setEditAgi(e.target.value)}
+                      style={{
+                        width: "100%",
+                        padding: "0.3rem 0.4rem",
+                        borderRadius: "0.45rem",
+                        border: "1px solid var(--border-subtle)",
+                        backgroundColor: "var(--bg-elevated)",
+                        color: "var(--text-main)",
+                        fontSize: "0.8rem",
+                      }}
+                    />
+                  </div>
+                  <div>
+                    <label
+                      htmlFor="editInt"
+                      style={{
+                        fontSize: "0.7rem",
+                        display: "block",
+                        marginBottom: "0.15rem",
+                      }}
+                    >
+                      INT
+                    </label>
+                    <input
+                      id="editInt"
+                      type="number"
+                      value={editInt}
+                      onChange={(e) => setEditInt(e.target.value)}
+                      style={{
+                        width: "100%",
+                        padding: "0.3rem 0.4rem",
+                        borderRadius: "0.45rem",
+                        border: "1px solid var(--border-subtle)",
+                        backgroundColor: "var(--bg-elevated)",
+                        color: "var(--text-main)",
+                        fontSize: "0.8rem",
+                      }}
+                    />
+                  </div>
+                  <div>
+                    <label
+                      htmlFor="editPre"
+                      style={{
+                        fontSize: "0.7rem",
+                        display: "block",
+                        marginBottom: "0.15rem",
+                      }}
+                    >
+                      PRE
+                    </label>
+                    <input
+                      id="editPre"
+                      type="number"
+                      value={editPre}
+                      onChange={(e) => setEditPre(e.target.value)}
+                      style={{
+                        width: "100%",
+                        padding: "0.3rem 0.4rem",
+                        borderRadius: "0.45rem",
+                        border: "1px solid var(--border-subtle)",
+                        backgroundColor: "var(--bg-elevated)",
+                        color: "var(--text-main)",
+                        fontSize: "0.8rem",
+                      }}
+                    />
+                  </div>
+                  <div>
+                    <label
+                      htmlFor="editVig"
+                      style={{
+                        fontSize: "0.7rem",
+                        display: "block",
+                        marginBottom: "0.15rem",
+                      }}
+                    >
+                      VIG
+                    </label>
+                    <input
+                      id="editVig"
+                      type="number"
+                      value={editVig}
+                      onChange={(e) => setEditVig(e.target.value)}
+                      style={{
+                        width: "100%",
+                        padding: "0.3rem 0.4rem",
+                        borderRadius: "0.45rem",
+                        border: "1px solid var(--border-subtle)",
+                        backgroundColor: "var(--bg-elevated)",
+                        color: "var(--text-main)",
+                        fontSize: "0.8rem",
+                      }}
+                    />
+                  </div>
+                </div>
+
+                {erroEdicaoFicha && (
+                  <div className="alert-danger">{erroEdicaoFicha}</div>
+                )}
+
+                <div
+                  style={{
+                    display: "flex",
+                    gap: "0.5rem",
+                    marginTop: "0.3rem",
+                    flexWrap: "wrap",
+                  }}
+                >
+                  <button type="submit" className="btn btn-primary">
+                    Salvar alterações
+                  </button>
+                  <button
+                    type="button"
+                    className="btn btn-ghost"
+                    onClick={cancelarEdicaoPersonagem}
+                  >
+                    Cancelar
+                  </button>
+                </div>
+              </form>
+            </div>
+          )}
+
           {/* Lista de fichas */}
           {personagens.length === 0 ? (
             <p className="text-muted" style={{ fontSize: "0.85rem" }}>
@@ -401,6 +844,7 @@ function MesaPage() {
                 onAlterarVida={(delta) => alterarVida(p.id, delta)}
                 onAlterarSanidade={(delta) => alterarSanidade(p.id, delta)}
                 onRemover={() => removerPersonagem(p.id)}
+                onEditar={() => abrirEdicaoPersonagem(p)}
               />
             ))
           )}
@@ -720,7 +1164,6 @@ function MesaPage() {
                     </div>
                   </li>
                 ))}
-
               </ul>
             )}
           </div>
