@@ -1,0 +1,204 @@
+type Atributos = {
+  for: number;
+  agi: number;
+  int: number;
+  pre: number;
+  vig: number;
+};
+
+export type PersonagemFicha = {
+  id: string;
+  nome: string;
+  origem: string;
+  jogador?: string;
+  vidaAtual: number;
+  vidaMaxima: number;
+  sanidadeAtual: number;
+  sanidadeMaxima: number;
+  atributos: Atributos;
+};
+
+interface FichaPersonagemProps {
+  personagem: PersonagemFicha;
+}
+
+export function FichaPersonagem({ personagem }: FichaPersonagemProps) {
+  const vidaPercent = Math.max(
+    0,
+    Math.min(100, (personagem.vidaAtual / personagem.vidaMaxima) * 100)
+  );
+  const sanidadePercent = Math.max(
+    0,
+    Math.min(100, (personagem.sanidadeAtual / personagem.sanidadeMaxima) * 100)
+  );
+
+  return (
+    <div
+      className="card"
+      style={{
+        padding: "1rem 1.1rem",
+        display: "flex",
+        flexDirection: "column",
+        gap: "0.7rem",
+      }}
+    >
+      {/* Cabeçalho */}
+      <div
+        style={{
+          display: "flex",
+          justifyContent: "space-between",
+          gap: "0.6rem",
+          alignItems: "baseline",
+        }}
+      >
+        <div>
+          <div style={{ fontSize: "1rem", fontWeight: 600 }}>
+            {personagem.nome}
+          </div>
+          <div
+            className="text-faded"
+            style={{ fontSize: "0.8rem", marginTop: "0.1rem" }}
+          >
+            {personagem.origem}
+            {personagem.jogador
+              ? ` • Jogador(a): ${personagem.jogador}`
+              : null}
+          </div>
+        </div>
+
+        <div
+          style={{
+            fontSize: "0.7rem",
+            textTransform: "uppercase",
+            letterSpacing: "0.16em",
+            color: "var(--text-faded)",
+          }}
+        >
+          Personagem
+        </div>
+      </div>
+
+      {/* Vida & Sanidade */}
+      <div style={{ display: "flex", flexDirection: "column", gap: "0.4rem" }}>
+        {/* Vida */}
+        <div>
+          <div
+            style={{
+              display: "flex",
+              justifyContent: "space-between",
+              fontSize: "0.75rem",
+              marginBottom: "0.15rem",
+            }}
+          >
+            <span className="text-faded">Vida</span>
+            <span>
+              {personagem.vidaAtual}/{personagem.vidaMaxima}
+            </span>
+          </div>
+          <div
+            style={{
+              height: "6px",
+              borderRadius: "999px",
+              backgroundColor: "#262626",
+              overflow: "hidden",
+            }}
+          >
+            <div
+              style={{
+                width: `${vidaPercent}%`,
+                height: "100%",
+                background:
+                  vidaPercent <= 30 ? "var(--danger)" : "var(--accent-strong)",
+                transition: "width 0.12s ease",
+              }}
+            />
+          </div>
+        </div>
+
+        {/* Sanidade */}
+        <div>
+          <div
+            style={{
+              display: "flex",
+              justifyContent: "space-between",
+              fontSize: "0.75rem",
+              marginBottom: "0.15rem",
+            }}
+          >
+            <span className="text-faded">Sanidade</span>
+            <span>
+              {personagem.sanidadeAtual}/{personagem.sanidadeMaxima}
+            </span>
+          </div>
+          <div
+            style={{
+              height: "6px",
+              borderRadius: "999px",
+              backgroundColor: "#262626",
+              overflow: "hidden",
+            }}
+          >
+            <div
+              style={{
+                width: `${sanidadePercent}%`,
+                height: "100%",
+                background:
+                  sanidadePercent <= 30
+                    ? "var(--danger)"
+                    : "rgba(177, 58, 52, 0.75)",
+                transition: "width 0.12s ease",
+              }}
+            />
+          </div>
+        </div>
+      </div>
+
+      {/* Atributos */}
+      <div
+        style={{
+          marginTop: "0.2rem",
+          display: "grid",
+          gridTemplateColumns: "repeat(5, minmax(0, 1fr))",
+          gap: "0.35rem",
+          fontSize: "0.75rem",
+        }}
+      >
+        {[
+          { key: "for", label: "FOR" },
+          { key: "agi", label: "AGI" },
+          { key: "int", label: "INT" },
+          { key: "pre", label: "PRE" },
+          { key: "vig", label: "VIG" },
+        ].map(({ key, label }) => (
+          <div
+            key={key}
+            style={{
+              borderRadius: "0.5rem",
+              border: "1px solid var(--border-subtle)",
+              padding: "0.3rem 0.35rem",
+              textAlign: "center",
+              background:
+                key === "int" ? "var(--accent-soft)" : "var(--bg-elevated)",
+            }}
+          >
+            <div
+              style={{
+                fontSize: "0.7rem",
+                color: "var(--text-faded)",
+                marginBottom: 2,
+              }}
+            >
+              {label}
+            </div>
+            <div style={{ fontSize: "0.95rem", fontWeight: 600 }}>
+              {
+                // @ts-expect-error indexado dinamicamente
+                personagem.atributos[key]
+              }
+            </div>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}

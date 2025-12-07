@@ -10,6 +10,7 @@ export function AppLayout({ children }: AppLayoutProps) {
     <div className="app-shell">
       <header className="navbar">
         <div className="navbar-inner">
+          {/* Lado esquerdo: logo + título */}
           <div className="navbar-title">
             <div className="navbar-logo">OP</div>
             <div>
@@ -20,11 +21,12 @@ export function AppLayout({ children }: AppLayoutProps) {
             </div>
           </div>
 
-          <div className="navbar-links">
+          {/* Lado direito: links */}
+          <nav className="navbar-links">
             <NavLink
               to="/"
               className={({ isActive }) =>
-                "navbar-link " + (isActive ? "navbar-link-active" : "")
+                "navbar-link" + (isActive ? " navbar-link-active" : "")
               }
             >
               Início
@@ -32,7 +34,7 @@ export function AppLayout({ children }: AppLayoutProps) {
             <NavLink
               to="/criar-mesa"
               className={({ isActive }) =>
-                "navbar-link " + (isActive ? "navbar-link-active" : "")
+                "navbar-link" + (isActive ? " navbar-link-active" : "")
               }
             >
               Criar mesa
@@ -40,14 +42,14 @@ export function AppLayout({ children }: AppLayoutProps) {
             <NavLink
               to="/entrar-mesa"
               className={({ isActive }) =>
-                "navbar-link " + (isActive ? "navbar-link-active" : "")
+                "navbar-link" + (isActive ? " navbar-link-active" : "")
               }
             >
               Entrar
             </NavLink>
 
-            <div className="navbar-pill">alpha • solo dev</div>
-          </div>
+            <span className="navbar-pill">alpha • solo dev</span>
+          </nav>
         </div>
       </header>
 

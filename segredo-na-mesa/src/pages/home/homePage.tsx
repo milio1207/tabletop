@@ -2,28 +2,40 @@ import { Link } from "react-router-dom";
 
 function HomePage() {
   return (
-    <div style={{ display: "grid", gap: "1.8rem", gridTemplateColumns: "minmax(0, 2.1fr) minmax(0, 1.4fr)" }}>
-      {/* Coluna esquerda: texto principal */}
-      <section style={{ display: "flex", flexDirection: "column", gap: "1.4rem" }}>
+    <div
+      style={{
+        display: "grid",
+        gap: "1.8rem",
+        gridTemplateColumns: "minmax(0, 2.1fr) minmax(0, 1.4fr)",
+      }}
+    >
+      {/* Coluna esquerda – hero */}
+      <section
+        style={{
+          display: "flex",
+          flexDirection: "column",
+          gap: "1.4rem",
+        }}
+      >
         <div>
           <p
             style={{
-              fontSize: "0.8rem",
+              fontSize: "0.78rem",
               letterSpacing: "0.18em",
               textTransform: "uppercase",
-              color: "var(--accent)",
+              color: "var(--text-faded)",
             }}
           >
             Ordem, segredos e dados
           </p>
           <h1
             style={{
-              fontSize: "2.4rem",
-              lineHeight: 1.1,
+              fontSize: "2rem",
+              lineHeight: 1.2,
               marginTop: "0.4rem",
             }}
           >
-            Um tabletop feito para
+            Um tabletop voltado para
             <br />
             <span style={{ color: "var(--accent-strong)" }}>
               terror investigativo
@@ -32,54 +44,79 @@ function HomePage() {
           </h1>
         </div>
 
-        <p className="text-muted" style={{ maxWidth: "34rem", fontSize: "0.95rem" }}>
-          Organize fichas, pistas e rolagens de forma simples, focando na
-          imersão e no envolvimento emocional dos jogadores — inspirado na
-          experiência de mesas como <strong>O Segredo na Floresta</strong>.
+        <p
+          className="text-muted"
+          style={{ maxWidth: "34rem", fontSize: "0.95rem" }}
+        >
+          Organize fichas, pistas e rolagens de forma simples, priorizando
+          tensão, mistério e envolvimento emocional — inspirado em campanhas
+          como <strong>O Segredo na Floresta</strong>.
         </p>
 
-        <div style={{ display: "flex", gap: "0.8rem", flexWrap: "wrap" }}>
+        <div
+          style={{
+            display: "flex",
+            gap: "0.8rem",
+            flexWrap: "wrap",
+          }}
+        >
           <Link to="/criar-mesa">
-            <button className="btn btn-primary">
-              Começar como mestre
-              <span style={{ fontSize: "1.1rem", marginTop: "-1px" }}>🎲</span>
-            </button>
+            <button className="btn btn-primary">Começar como mestre</button>
           </Link>
 
           <Link to="/entrar-mesa">
-            <button className="btn btn-ghost">
-              Entrar em uma mesa
-            </button>
+            <button className="btn btn-ghost">Entrar em uma mesa</button>
           </Link>
         </div>
 
-        <div style={{ display: "flex", gap: "1.5rem", marginTop: "0.6rem", flexWrap: "wrap" }}>
+        <div
+          style={{
+            display: "flex",
+            gap: "1.5rem",
+            marginTop: "0.6rem",
+            flexWrap: "wrap",
+          }}
+        >
           <div>
-            <div style={{ fontSize: "0.85rem", fontWeight: 600 }}>Foco em narrativa</div>
-            <div className="text-muted" style={{ fontSize: "0.8rem" }}>
-              Ferramentas pensadas para mistério, pistas e drama.
+            <div
+              style={{ fontSize: "0.85rem", fontWeight: 600, marginBottom: 2 }}
+            >
+              Foco em narrativa
+            </div>
+            <div className="text-faded" style={{ fontSize: "0.8rem" }}>
+              Ferramentas pensadas para pistas, tensão e investigação.
             </div>
           </div>
 
           <div>
-            <div style={{ fontSize: "0.85rem", fontWeight: 600 }}>Sistema flexível</div>
-            <div className="text-muted" style={{ fontSize: "0.8rem" }}>
-              Ideal para Ordem Paranormal, mas aberto a outros RPGs.
+            <div
+              style={{ fontSize: "0.85rem", fontWeight: 600, marginBottom: 2 }}
+            >
+              Sistema flexível
+            </div>
+            <div className="text-faded" style={{ fontSize: "0.8rem" }}>
+              Ideal para Ordem Paranormal, mas aberto a outros RPGs de terror.
             </div>
           </div>
         </div>
       </section>
 
-      {/* Coluna direita: cards com “clima de ficha + pistas” */}
-      <section style={{ display: "flex", flexDirection: "column", gap: "1rem" }}>
+      {/* Coluna direita – ficha + pistas */}
+      <section
+        style={{
+          display: "flex",
+          flexDirection: "column",
+          gap: "1rem",
+        }}
+      >
         <div className="card">
           <div
             style={{
               fontSize: "0.75rem",
               textTransform: "uppercase",
               letterSpacing: "0.16em",
-              color: "var(--text-muted)",
-              marginBottom: "0.4rem",
+              color: "var(--text-faded)",
+              marginBottom: "0.5rem",
             }}
           >
             Ficha em destaque
@@ -93,19 +130,24 @@ function HomePage() {
             }}
           >
             <div>
-              <div style={{ fontSize: "1rem", fontWeight: 600 }}>Helena Cortez</div>
-              <div className="text-muted" style={{ fontSize: "0.8rem" }}>
+              <div style={{ fontSize: "1rem", fontWeight: 600 }}>
+                Helena Cortez
+              </div>
+              <div
+                className="text-faded"
+                style={{ fontSize: "0.8rem", marginTop: "0.1rem" }}
+              >
                 Ocultista • 24 de sanidade • 18 de vida
               </div>
             </div>
             <div
               style={{
-                padding: "0.25rem 0.6rem",
+                padding: "0.2rem 0.55rem",
                 borderRadius: "999px",
                 border: "1px solid var(--border-subtle)",
                 fontSize: "0.75rem",
                 color: "var(--accent-strong)",
-                backgroundColor: "var(--accent-soft)",
+                backgroundColor: "var(--bg-elevated)",
               }}
             >
               Em investigação
@@ -125,15 +167,26 @@ function HomePage() {
               <div
                 key={attr}
                 style={{
-                  borderRadius: "0.6rem",
+                  borderRadius: "0.5rem",
                   border: "1px solid var(--border-subtle)",
                   padding: "0.35rem 0.45rem",
                   textAlign: "center",
-                  background: i === 2 ? "rgba(74, 222, 128, 0.06)" : "rgba(15, 23, 42, 0.9)",
+                  background:
+                    i === 2 ? "var(--accent-soft)" : "var(--bg-elevated)",
                 }}
               >
-                <div style={{ fontSize: "0.7rem", color: "var(--text-muted)" }}>{attr}</div>
-                <div style={{ fontSize: "0.95rem", fontWeight: 600 }}>{[1, 3, 4, 2, 2][i]}</div>
+                <div
+                  style={{
+                    fontSize: "0.7rem",
+                    color: "var(--text-faded)",
+                    marginBottom: 2,
+                  }}
+                >
+                  {attr}
+                </div>
+                <div style={{ fontSize: "0.95rem", fontWeight: 600 }}>
+                  {[1, 3, 4, 2, 2][i]}
+                </div>
               </div>
             ))}
           </div>
@@ -145,7 +198,7 @@ function HomePage() {
               fontSize: "0.75rem",
               textTransform: "uppercase",
               letterSpacing: "0.16em",
-              color: "var(--text-muted)",
+              color: "var(--text-faded)",
               marginBottom: "0.4rem",
             }}
           >
@@ -161,7 +214,7 @@ function HomePage() {
             }}
           >
             <li>• Página arrancada de um diário encontrado na floresta.</li>
-            <li>• Gravação de áudio com interferências estranhas.</li>
+            <li>• Gravação de áudio com ruídos que não batem com o ambiente.</li>
             <li>• Símbolo repetido em três cenas diferentes do caso.</li>
           </ul>
         </div>
