@@ -1,5 +1,6 @@
 import { useLocation, useParams } from "react-router-dom";
 import { useEffect, useState } from "react";
+import type { FormEvent } from "react";
 import { buscarMesaPorId } from "../../domain/services/mesaService";
 import { FichaPersonagem } from "../../components/ficha/FichaPersonagem";
 import type { Personagem } from "../../domain/models/personagens";
@@ -39,7 +40,8 @@ function MesaPage() {
   const [erroHandout, setErroHandout] = useState<string | null>(null);
 
   // Edição de personagem
-  const [personagemEditando, setPersonagemEditando] = useState<Personagem | null>(null);
+  const [personagemEditando, setPersonagemEditando] =
+    useState<Personagem | null>(null);
   const [editNome, setEditNome] = useState("");
   const [editOrigem, setEditOrigem] = useState("");
   const [editJogador, setEditJogador] = useState("");
@@ -73,7 +75,7 @@ function MesaPage() {
 
   // --- CRIAÇÃO DE PERSONAGEM ---
 
-  function handleCriarPersonagem(event: React.FormEvent) {
+  function handleCriarPersonagem(event: FormEvent) {
     event.preventDefault();
     setErroFicha(null);
 
@@ -133,7 +135,7 @@ function MesaPage() {
     setErroEdicaoFicha(null);
   }
 
-  function salvarEdicaoPersonagem(event: React.FormEvent) {
+  function salvarEdicaoPersonagem(event: FormEvent) {
     event.preventDefault();
     if (!personagemEditando || !mesa) return;
 
@@ -158,7 +160,9 @@ function MesaPage() {
       vidaMax <= 0 ||
       sanMax <= 0
     ) {
-      setErroEdicaoFicha("Vida máxima e sanidade máxima devem ser maiores que zero.");
+      setErroEdicaoFicha(
+        "Vida máxima e sanidade máxima devem ser maiores que zero."
+      );
       return;
     }
 
@@ -196,15 +200,34 @@ function MesaPage() {
 
     const atualizada = personagens.map((p) => {
       if (p.id !== personagemId) return p;
-      const novaVida = Math.max(
-        0,
-        Math.min(p.vidaMaxima, p.vidaAtual + delta)
-      );
+      const novaVida = Math.max(0, Math.min(p.vidaMaxima, p.vidaAtual + delta));
       return { ...p, vidaAtual: novaVida };
     });
 
     setPersonagens(atualizada);
     salvarPersonagensMesa(mesa.id, atualizada);
+  }
+
+  type ChaveAtributo = "for" | "agi" | "int" | "pre" | "vig";
+
+  function rolarTesteAtributo(personagem: Personagem, atributo: ChaveAtributo) {
+    const labels: Record<ChaveAtributo, string> = {
+      for: "Força",
+      agi: "Agilidade",
+      int: "Intelecto",
+      pre: "Presença",
+      vig: "Vigor",
+    };
+
+    const valorAtributo = personagem.atributos[atributo];
+    const modificador =
+      typeof valorAtributo === "number" && Number.isFinite(valorAtributo)
+        ? valorAtributo
+        : 0;
+
+    const expressao = modificador === 0 ? "1d20" : `1d20+${modificador}`;
+
+    rolar(expressao, `Teste de ${labels[atributo]} - ${personagem.nome}`);
   }
 
   function alterarSanidade(personagemId: string, delta: number) {
@@ -242,7 +265,7 @@ function MesaPage() {
 
   // --- HANDOUTS ---
 
-  function handleCriarHandout(event: React.FormEvent) {
+  function handleCriarHandout(event: FormEvent) {
     event.preventDefault();
     setErroHandout(null);
 
@@ -845,6 +868,7 @@ function MesaPage() {
                 onAlterarSanidade={(delta) => alterarSanidade(p.id, delta)}
                 onRemover={() => removerPersonagem(p.id)}
                 onEditar={() => abrirEdicaoPersonagem(p)}
+                onRolarTeste={(atributo) => rolarTesteAtributo(p, atributo)}
               />
             ))
           )}

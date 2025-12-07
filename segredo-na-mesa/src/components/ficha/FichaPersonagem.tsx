@@ -6,6 +6,7 @@ interface FichaPersonagemProps {
   onAlterarSanidade?: (delta: number) => void;
   onRemover?: () => void;
   onEditar?: () => void;
+  onRolarTeste?: (atributo: "for" | "agi" | "int" | "pre" | "vig") => void;
 }
 
 export function FichaPersonagem({
@@ -14,6 +15,7 @@ export function FichaPersonagem({
   onAlterarSanidade,
   onRemover,
   onEditar,
+  onRolarTeste,
 }: FichaPersonagemProps) {
   const vidaPercent = Math.max(
     0,
@@ -262,22 +264,23 @@ export function FichaPersonagem({
       {/* Atributos */}
       <div
         style={{
-          marginTop: "0.2rem",
-          display: "grid",
-          gridTemplateColumns: "repeat(5, minmax(0, 1fr))",
-          gap: "0.35rem",
-          fontSize: "0.75rem",
+        marginTop: "0.2rem",
+        display: "grid",
+        gridTemplateColumns: "repeat(5, minmax(0, 1fr))",
+        gap: "0.35rem",
+        fontSize: "0.75rem",
         }}
       >
-        {[
-          { key: "for", label: "FOR" },
-          { key: "agi", label: "AGI" },
-          { key: "int", label: "INT" },
-          { key: "pre", label: "PRE" },
-          { key: "vig", label: "VIG" },
-        ].map(({ key, label }) => (
+        {([
+          { key: "for" as const, label: "FOR" },
+          { key: "agi" as const, label: "AGI" },
+          { key: "int" as const, label: "INT" },
+          { key: "pre" as const, label: "PRE" },
+          { key: "vig" as const, label: "VIG" },
+        ]).map(({ key, label }) => (
           <div
             key={key}
+            onClick={onRolarTeste ? () => onRolarTeste(key) : undefined}
             style={{
               borderRadius: "0.5rem",
               border: "1px solid var(--border-subtle)",
@@ -285,6 +288,7 @@ export function FichaPersonagem({
               textAlign: "center",
               background:
                 key === "int" ? "var(--accent-soft)" : "var(--bg-elevated)",
+              cursor: onRolarTeste ? "pointer" : "default",
             }}
           >
             <div
@@ -298,7 +302,6 @@ export function FichaPersonagem({
             </div>
             <div style={{ fontSize: "0.95rem", fontWeight: 600 }}>
               {
-                // @ts-expect-error indexação dinâmica
                 personagem.atributos[key]
               }
             </div>
