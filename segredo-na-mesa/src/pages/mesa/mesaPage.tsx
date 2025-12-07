@@ -7,6 +7,14 @@ import {
 } from "../../components/ficha/FichaPersonagem";
 import { useDice } from "../../hooks/useDice";
 
+// Tipo simples de handout/pista
+type Handout = {
+  id: string;
+  titulo: string;
+  conteudo: string;
+  criadoEm: string;
+};
+
 function MesaPage() {
   const { mesaId } = useParams();
   const location = useLocation() as { state?: { mesaCriada?: boolean } };
@@ -46,6 +54,21 @@ function MesaPage() {
   const [novoJogador, setNovoJogador] = useState("");
   const [erroFicha, setErroFicha] = useState<string | null>(null);
 
+  // Handouts / pistas
+  const [handouts, setHandouts] = useState<Handout[]>([
+    {
+      id: crypto.randomUUID(),
+      titulo: "Página arrancada de diário",
+      conteudo:
+        "Um trecho fala sobre sussurros vindos da floresta depois das duas da manhã. Há manchas escurecidas nas bordas.",
+      criadoEm: new Date().toISOString(),
+    },
+  ]);
+
+  const [novoTituloPista, setNovoTituloPista] = useState("");
+  const [novoConteudoPista, setNovoConteudoPista] = useState("");
+  const [erroHandout, setErroHandout] = useState<string | null>(null);
+
   if (!mesa) {
     return (
       <section>
@@ -71,7 +94,6 @@ function MesaPage() {
       nome: novoNome.trim(),
       origem: novaOrigem.trim(),
       jogador: novoJogador.trim() || undefined,
-      // Valores padrão (depois a gente pode deixar isso configurável):
       vidaAtual: 20,
       vidaMaxima: 20,
       sanidadeAtual: 20,
@@ -89,6 +111,27 @@ function MesaPage() {
     setNovoNome("");
     setNovaOrigem("");
     setNovoJogador("");
+  }
+
+  function handleCriarHandout(event: React.FormEvent) {
+    event.preventDefault();
+    setErroHandout(null);
+
+    if (!novoTituloPista.trim() || !novoConteudoPista.trim()) {
+      setErroHandout("Dê um título e um conteúdo para a pista.");
+      return;
+    }
+
+    const novo: Handout = {
+      id: crypto.randomUUID(),
+      titulo: novoTituloPista.trim(),
+      conteudo: novoConteudoPista.trim(),
+      criadoEm: new Date().toISOString(),
+    };
+
+    setHandouts((prev) => [novo, ...prev]);
+    setNovoTituloPista("");
+    setNovoConteudoPista("");
   }
 
   function handleRolarClick() {
@@ -120,6 +163,7 @@ function MesaPage() {
 
   return (
     <section style={{ display: "flex", flexDirection: "column", gap: "1rem" }}>
+      {/* Cabeçalho da mesa */}
       <header>
         <p
           style={{
@@ -470,16 +514,136 @@ function MesaPage() {
             </div>
           </div>
 
-          {/* Pistas / handouts – placeholder ainda */}
+          {/* Pistas & handouts */}
           <div className="card-ghost">
             <h2 style={{ fontSize: "1rem", marginBottom: "0.6rem" }}>
               Pistas & handouts
             </h2>
-            <p className="text-muted" style={{ fontSize: "0.85rem" }}>
-              Em breve você poderá criar documentos, imagens e anotações para
-              revelar aos poucos aos jogadores. Ideal para diários, fotos,
-              recortes de jornal e qualquer tipo de evidência.
-            </p>
+
+            {/* Form nova pista */}
+            <form
+              onSubmit={handleCriarHandout}
+              style={{
+                display: "flex",
+                flexDirection: "column",
+                gap: "0.6rem",
+                marginBottom: "0.6rem",
+              }}
+            >
+              <div>
+                <label
+                  htmlFor="tituloPista"
+                  style={{
+                    fontSize: "0.8rem",
+                    display: "block",
+                    marginBottom: "0.2rem",
+                  }}
+                >
+                  Título da pista
+                </label>
+                <input
+                  id="tituloPista"
+                  type="text"
+                  value={novoTituloPista}
+                  onChange={(e) => setNovoTituloPista(e.target.value)}
+                  placeholder="Ex.: Recorte de jornal, Bilhete manchado..."
+                  style={{
+                    width: "100%",
+                    padding: "0.4rem 0.6rem",
+                    borderRadius: "0.45rem",
+                    border: "1px solid var(--border-subtle)",
+                    backgroundColor: "var(--bg-elevated)",
+                    color: "var(--text-main)",
+                    fontSize: "0.9rem",
+                  }}
+                />
+              </div>
+
+              <div>
+                <label
+                  htmlFor="conteudoPista"
+                  style={{
+                    fontSize: "0.8rem",
+                    display: "block",
+                    marginBottom: "0.2rem",
+                  }}
+                >
+                  Conteúdo
+                </label>
+                <textarea
+                  id="conteudoPista"
+                  value={novoConteudoPista}
+                  onChange={(e) => setNovoConteudoPista(e.target.value)}
+                  placeholder="Texto da pista, descrição do documento, anotações suspeitas..."
+                  rows={3}
+                  style={{
+                    width: "100%",
+                    padding: "0.4rem 0.6rem",
+                    borderRadius: "0.45rem",
+                    border: "1px solid var(--border-subtle)",
+                    backgroundColor: "var(--bg-elevated)",
+                    color: "var(--text-main)",
+                    fontSize: "0.9rem",
+                    resize: "vertical",
+                  }}
+                />
+              </div>
+
+              {erroHandout && <div className="alert-danger">{erroHandout}</div>}
+
+              <div>
+                <button type="submit" className="btn btn-primary">
+                  Adicionar pista
+                </button>
+              </div>
+            </form>
+
+            {/* Lista de pistas */}
+            {handouts.length === 0 ? (
+              <p className="text-muted" style={{ fontSize: "0.85rem" }}>
+                Nenhuma pista cadastrada ainda. Use o formulário acima para
+                registrar documentos, bilhetes, recortes e qualquer evidência
+                que os jogadores encontrem.
+              </p>
+            ) : (
+              <ul
+                style={{
+                  listStyle: "none",
+                  display: "flex",
+                  flexDirection: "column",
+                  gap: "0.45rem",
+                  fontSize: "0.8rem",
+                  maxHeight: "210px",
+                  overflowY: "auto",
+                  marginTop: "0.2rem",
+                }}
+              >
+                {handouts.map((h) => (
+                  <li
+                    key={h.id}
+                    style={{
+                      padding: "0.45rem 0.5rem",
+                      borderRadius: "0.5rem",
+                      border: "1px solid var(--border-subtle)",
+                      backgroundColor: "var(--bg-elevated)",
+                    }}
+                  >
+                    <div
+                      style={{
+                        fontSize: "0.85rem",
+                        fontWeight: 600,
+                        marginBottom: "0.15rem",
+                      }}
+                    >
+                      {h.titulo}
+                    </div>
+                    <div className="text-muted" style={{ fontSize: "0.8rem" }}>
+                      {h.conteudo}
+                    </div>
+                  </li>
+                ))}
+              </ul>
+            )}
           </div>
         </div>
       </div>
