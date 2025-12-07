@@ -69,3 +69,13 @@ export function limparTodasAsMesas() {
   mesas = [];
   salvarMesas(mesas);
 }
+
+export function listarMesas(): Mesa[] {
+  // devolve uma cópia ordenada pela data de criação (mais recente primeiro)
+  return [...mesas].sort((a, b) => {
+    const ta = new Date(a.criadaEm).getTime();
+    const tb = new Date(b.criadaEm).getTime();
+    return tb - ta;
+  });
+}
+

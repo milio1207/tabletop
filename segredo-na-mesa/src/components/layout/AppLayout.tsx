@@ -47,6 +47,14 @@ export function AppLayout({ children }: AppLayoutProps) {
             >
               Entrar
             </NavLink>
+            <NavLink
+              to="/mesas"
+              className={({ isActive }) =>
+                "navbar-link" + (isActive ? " navbar-link-active" : "")
+              }
+            >
+              Minhas mesas
+            </NavLink>
 
             <span className="navbar-pill">alpha • solo dev</span>
           </nav>
