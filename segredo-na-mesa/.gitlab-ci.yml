@@ -1,14 +1,4 @@
-image: node:20
-
-pages:
-  stage: deploy
+test_pipeline:
+  image: node:20
   script:
-    - npm install
-    - npm run build
-    - mv dist public
-  artifacts:
-    paths:
-      - public
-  only:
-    - main
-    - master
+    - echo "Pipeline funcionando"
