@@ -11,6 +11,26 @@ import {
   salvarHandoutsMesa,
 } from "../../domain/services/mesaDadosService";
 
+const HABILIDADES_PADRAO: Record<string, number> = {
+  Inteligência: 50,
+  Furtividade: 40,
+  Luta: 50,
+  Agilidade: 50,
+  Psicologia: 40,
+  Lábia: 40,
+  "Primeiros Socorros": 30,
+  Briga: 50,
+  Iniciativa: 50,
+  Dirigir: 30,
+  "Contra-ataque": 40,
+  Força: 50,
+  Esquiva: 40,
+  Escutar: 50,
+  Paranormal: 20,
+};
+
+type EditHab = { nome: string; valor: string };
+
 function MesaPage() {
   const { mesaId } = useParams<{ mesaId: string }>();
   const location = useLocation() as { state?: { mesaCriada?: boolean } };
@@ -42,7 +62,7 @@ function MesaPage() {
   const [novoConteudoPista, setNovoConteudoPista] = useState("");
   const [erroHandout, setErroHandout] = useState<string | null>(null);
 
-  // Edição de personagem
+  // Edição de personagem (básica + habilidades)
   const [personagemEditando, setPersonagemEditando] =
     useState<Personagem | null>(null);
   const [editNome, setEditNome] = useState("");
@@ -50,19 +70,42 @@ function MesaPage() {
   const [editJogador, setEditJogador] = useState("");
   const [editVidaMax, setEditVidaMax] = useState("");
   const [editSanMax, setEditSanMax] = useState("");
-  const [editFor, setEditFor] = useState("");
-  const [editAgi, setEditAgi] = useState("");
-  const [editInt, setEditInt] = useState("");
-  const [editPre, setEditPre] = useState("");
-  const [editVig, setEditVig] = useState("");
   const [erroEdicaoFicha, setErroEdicaoFicha] = useState<string | null>(null);
 
-  // Carregar dados da mesa do localStorage
+  const [editHabilidades, setEditHabilidades] = useState<EditHab[]>([]);
+  const [editNovaHabNome, setEditNovaHabNome] = useState("");
+  const [editNovaHabValor, setEditNovaHabValor] = useState("");
+
+  // Carregar dados da mesa do localStorage + garantir habilidades
   useEffect(() => {
     if (!mesaId) return;
+
     const dados = carregarDadosMesa(mesaId);
-    setPersonagens(dados.personagens ?? []);
+
+    const personagensOriginais: Personagem[] = dados.personagens ?? [];
+
+    // MIGRAÇÃO: se o personagem não tiver habilidades, preenche com o padrão
+    const personagensComHabilidades: Personagem[] = personagensOriginais.map(
+      (p) => {
+        const temHabs =
+          p.habilidades && Object.keys(p.habilidades).length > 0;
+
+        if (temHabs) {
+          return p;
+        }
+
+        return {
+          ...p,
+          habilidades: { ...HABILIDADES_PADRAO },
+        };
+      }
+    );
+
+    setPersonagens(personagensComHabilidades);
     setHandouts(dados.handouts ?? []);
+
+    // Salva de volta já com habilidades preenchidas
+    salvarPersonagensMesa(mesaId, personagensComHabilidades);
   }, [mesaId]);
 
   if (!mesaId || !mesa) {
@@ -96,15 +139,17 @@ function MesaPage() {
       jogador: novoJogador.trim() || undefined,
       vidaAtual: 20,
       vidaMaxima: 20,
-      sanidadeAtual: 20,
-      sanidadeMaxima: 20,
+      sanidadeAtual: 50,
+      sanidadeMaxima: 50,
       atributos: {
-        for: 2,
-        agi: 2,
-        int: 2,
-        pre: 2,
-        vig: 2,
+        for: 0,
+        agi: 0,
+        int: 0,
+        pre: 0,
+        vig: 0,
       },
+      // sempre cria com habilidades padrão
+      habilidades: { ...HABILIDADES_PADRAO },
     };
 
     const atualizada = [...personagens, novo];
@@ -116,7 +161,7 @@ function MesaPage() {
     setNovoJogador("");
   }
 
-  // --- EDIÇÃO DE PERSONAGEM ---
+  // --- EDIÇÃO DE PERSONAGEM (básica + habilidades) ---
 
   function abrirEdicaoPersonagem(p: Personagem) {
     setPersonagemEditando(p);
@@ -125,17 +170,58 @@ function MesaPage() {
     setEditJogador(p.jogador ?? "");
     setEditVidaMax(String(p.vidaMaxima));
     setEditSanMax(String(p.sanidadeMaxima));
-    setEditFor(String(p.atributos.for));
-    setEditAgi(String(p.atributos.agi));
-    setEditInt(String(p.atributos.int));
-    setEditPre(String(p.atributos.pre));
-    setEditVig(String(p.atributos.vig));
     setErroEdicaoFicha(null);
+
+    const habs = p.habilidades ?? { ...HABILIDADES_PADRAO };
+    const lista: EditHab[] = Object.entries(habs).map(([nome, valor]) => ({
+      nome,
+      valor: String(valor ?? 0),
+    }));
+    setEditHabilidades(lista);
+    setEditNovaHabNome("");
+    setEditNovaHabValor("");
   }
 
   function cancelarEdicaoPersonagem() {
     setPersonagemEditando(null);
     setErroEdicaoFicha(null);
+    setEditHabilidades([]);
+    setEditNovaHabNome("");
+    setEditNovaHabValor("");
+  }
+
+  function handleEditarHabNome(index: number, novoNome: string) {
+    setEditHabilidades((atual) =>
+      atual.map((hab, i) => (i === index ? { ...hab, nome: novoNome } : hab))
+    );
+  }
+
+  function handleEditarHabValor(index: number, novoValor: string) {
+    setEditHabilidades((atual) =>
+      atual.map((hab, i) => (i === index ? { ...hab, valor: novoValor } : hab))
+    );
+  }
+
+  function handleRemoverHab(index: number) {
+    setEditHabilidades((atual) => atual.filter((_, i) => i !== index));
+  }
+
+  function handleAdicionarHab() {
+    const nome = editNovaHabNome.trim();
+    if (!nome) return;
+
+    const valorBruto = editNovaHabValor.trim();
+    let num = Number.parseInt(valorBruto || "0", 10);
+    if (Number.isNaN(num)) num = 0;
+    if (num < 0) num = 0;
+    if (num > 100) num = 100;
+
+    setEditHabilidades((atual) => [
+      ...atual,
+      { nome, valor: String(num) },
+    ]);
+    setEditNovaHabNome("");
+    setEditNovaHabValor("");
   }
 
   function salvarEdicaoPersonagem(event: FormEvent) {
@@ -152,11 +238,6 @@ function MesaPage() {
 
     const vidaMax = Number.parseInt(editVidaMax, 10);
     const sanMax = Number.parseInt(editSanMax, 10);
-    const aFor = Number.parseInt(editFor, 10);
-    const aAgi = Number.parseInt(editAgi, 10);
-    const aInt = Number.parseInt(editInt, 10);
-    const aPre = Number.parseInt(editPre, 10);
-    const aVig = Number.parseInt(editVig, 10);
 
     if (
       Number.isNaN(vidaMax) ||
@@ -170,6 +251,20 @@ function MesaPage() {
       return;
     }
 
+    // monta o objeto de habilidades a partir do que o mestre editou
+    const habilidadesAtualizadas: Record<string, number> = {};
+    for (const hab of editHabilidades) {
+      const nome = hab.nome.trim();
+      if (!nome) continue;
+
+      let num = Number.parseInt(hab.valor.trim() || "0", 10);
+      if (Number.isNaN(num)) num = 0;
+      if (num < 0) num = 0;
+      if (num > 100) num = 100;
+
+      habilidadesAtualizadas[nome] = num;
+    }
+
     const atualizado: Personagem = {
       ...personagemEditando,
       nome: editNome.trim(),
@@ -179,13 +274,7 @@ function MesaPage() {
       sanidadeMaxima: sanMax,
       vidaAtual: Math.min(personagemEditando.vidaAtual, vidaMax),
       sanidadeAtual: Math.min(personagemEditando.sanidadeAtual, sanMax),
-      atributos: {
-        for: Number.isNaN(aFor) ? personagemEditando.atributos.for : aFor,
-        agi: Number.isNaN(aAgi) ? personagemEditando.atributos.agi : aAgi,
-        int: Number.isNaN(aInt) ? personagemEditando.atributos.int : aInt,
-        pre: Number.isNaN(aPre) ? personagemEditando.atributos.pre : aPre,
-        vig: Number.isNaN(aVig) ? personagemEditando.atributos.vig : aVig,
-      },
+      habilidades: habilidadesAtualizadas,
     };
 
     const listaAtualizada = personagens.map((p) =>
@@ -195,6 +284,7 @@ function MesaPage() {
     setPersonagens(listaAtualizada);
     salvarPersonagensMesa(mesaId, listaAtualizada);
     setPersonagemEditando(null);
+    setEditHabilidades([]);
   }
 
   // --- ALTERAR VIDA / SANIDADE ---
@@ -228,28 +318,6 @@ function MesaPage() {
     salvarPersonagensMesa(mesaId, atualizada);
   }
 
-  type ChaveAtributo = "for" | "agi" | "int" | "pre" | "vig";
-
-  function rolarTesteAtributo(personagem: Personagem, atributo: ChaveAtributo) {
-    const labels: Record<ChaveAtributo, string> = {
-      for: "Força",
-      agi: "Agilidade",
-      int: "Intelecto",
-      pre: "Presença",
-      vig: "Vigor",
-    };
-
-    const valorAtributo = personagem.atributos[atributo];
-    const modificador =
-      typeof valorAtributo === "number" && Number.isFinite(valorAtributo)
-        ? valorAtributo
-        : 0;
-
-    const expr = modificador === 0 ? "1d20" : `1d20+${modificador}`;
-
-    rolar(expr, `Teste de ${labels[atributo]} - ${personagem.nome}`);
-  }
-
   function removerPersonagem(personagemId: string) {
     if (!mesaId) return;
 
@@ -263,7 +331,7 @@ function MesaPage() {
     salvarPersonagensMesa(mesaId, atualizada);
 
     if (personagemEditando && personagemEditando.id === personagemId) {
-      setPersonagemEditando(null);
+      cancelarEdicaoPersonagem();
     }
   }
 
@@ -285,6 +353,7 @@ function MesaPage() {
       titulo: novoTituloPista.trim(),
       conteudo: novoConteudoPista.trim(),
       criadoEm: new Date().toISOString(),
+      visivelParaJogadores: false,
     };
 
     const atualizada = [novo, ...handouts];
@@ -304,6 +373,19 @@ function MesaPage() {
     if (!confirmar) return;
 
     const atualizada = handouts.filter((h) => h.id !== handoutId);
+    setHandouts(atualizada);
+    salvarHandoutsMesa(mesaId, atualizada);
+  }
+
+  function alternarVisibilidadeHandout(handoutId: string) {
+    if (!mesaId) return;
+
+    const atualizada = handouts.map((h) =>
+      h.id === handoutId
+        ? { ...h, visivelParaJogadores: !h.visivelParaJogadores }
+        : h
+    );
+
     setHandouts(atualizada);
     salvarHandoutsMesa(mesaId, atualizada);
   }
@@ -334,7 +416,7 @@ function MesaPage() {
 
   function handleRolarD100() {
     setErroRolagem(null);
-    rolar("1d100", "Teste de loucura");
+    rolar("1d100", "Teste");
   }
 
   // --- RENDER ---
@@ -695,147 +777,179 @@ function MesaPage() {
                   </div>
                 </div>
 
+                {/* Habilidades (edição completa) */}
                 <div
                   style={{
-                    display: "grid",
-                    gridTemplateColumns: "repeat(5, minmax(0, 1fr))",
-                    gap: "0.4rem",
+                    marginTop: "0.6rem",
+                    borderTop: "1px solid var(--border-subtle)",
+                    paddingTop: "0.6rem",
+                    display: "flex",
+                    flexDirection: "column",
+                    gap: "0.5rem",
                   }}
                 >
-                  <div>
-                    <label
-                      htmlFor="editFor"
-                      style={{
-                        fontSize: "0.7rem",
-                        display: "block",
-                        marginBottom: "0.15rem",
-                      }}
-                    >
-                      FOR
-                    </label>
-                    <input
-                      id="editFor"
-                      type="number"
-                      value={editFor}
-                      onChange={(e) => setEditFor(e.target.value)}
-                      style={{
-                        width: "100%",
-                        padding: "0.3rem 0.4rem",
-                        borderRadius: "0.45rem",
-                        border: "1px solid var(--border-subtle)",
-                        backgroundColor: "var(--bg-elevated)",
-                        color: "var(--text-main)",
-                        fontSize: "0.8rem",
-                      }}
-                    />
+                  <div
+                    style={{
+                      fontSize: "0.78rem",
+                      textTransform: "uppercase",
+                      letterSpacing: "0.14em",
+                      color: "var(--text-faded)",
+                    }}
+                  >
+                    Habilidades (d100)
                   </div>
-                  <div>
-                    <label
-                      htmlFor="editAgi"
+
+                  {editHabilidades.length === 0 ? (
+                    <p className="text-muted" style={{ fontSize: "0.8rem" }}>
+                      Nenhuma habilidade cadastrada ainda. Adicione abaixo.
+                    </p>
+                  ) : (
+                    <div
                       style={{
-                        fontSize: "0.7rem",
-                        display: "block",
-                        marginBottom: "0.15rem",
+                        display: "flex",
+                        flexDirection: "column",
+                        gap: "0.35rem",
                       }}
                     >
-                      AGI
-                    </label>
-                    <input
-                      id="editAgi"
-                      type="number"
-                      value={editAgi}
-                      onChange={(e) => setEditAgi(e.target.value)}
+                      {editHabilidades.map((hab, index) => (
+                        <div
+                          key={index}
+                          style={{
+                            display: "grid",
+                            gridTemplateColumns:
+                              "minmax(0, 1.4fr) minmax(0, 0.45fr) auto",
+                            gap: "0.4rem",
+                            alignItems: "center",
+                          }}
+                        >
+                          <input
+                            type="text"
+                            value={hab.nome}
+                            onChange={(e) =>
+                              handleEditarHabNome(index, e.target.value)
+                            }
+                            placeholder="Nome da habilidade"
+                            style={{
+                              width: "100%",
+                              padding: "0.3rem 0.5rem",
+                              borderRadius: "0.45rem",
+                              border: "1px solid var(--border-subtle)",
+                              backgroundColor: "var(--bg-elevated)",
+                              color: "var(--text-main)",
+                              fontSize: "0.85rem",
+                            }}
+                          />
+                          <input
+                            type="number"
+                            value={hab.valor}
+                            onChange={(e) =>
+                              handleEditarHabValor(index, e.target.value)
+                            }
+                            placeholder="0–100"
+                            min={0}
+                            max={100}
+                            style={{
+                              width: "100%",
+                              padding: "0.3rem 0.5rem",
+                              borderRadius: "0.45rem",
+                              border: "1px solid var(--border-subtle)",
+                              backgroundColor: "var(--bg-elevated)",
+                              color: "var(--text-main)",
+                              fontSize: "0.85rem",
+                            }}
+                          />
+                          <button
+                            type="button"
+                            className="btn btn-ghost"
+                            onClick={() => handleRemoverHab(index)}
+                            style={{
+                              fontSize: "0.7rem",
+                              padding: "0.2rem 0.5rem",
+                            }}
+                          >
+                            Remover
+                          </button>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+
+                  {/* Adicionar nova habilidade */}
+                  <div
+                    style={{
+                      marginTop: "0.5rem",
+                      paddingTop: "0.5rem",
+                      borderTop: "1px dashed var(--border-subtle)",
+                      display: "flex",
+                      flexDirection: "column",
+                      gap: "0.35rem",
+                    }}
+                  >
+                    <div
                       style={{
-                        width: "100%",
-                        padding: "0.3rem 0.4rem",
-                        borderRadius: "0.45rem",
-                        border: "1px solid var(--border-subtle)",
-                        backgroundColor: "var(--bg-elevated)",
-                        color: "var(--text-main)",
-                        fontSize: "0.8rem",
-                      }}
-                    />
-                  </div>
-                  <div>
-                    <label
-                      htmlFor="editInt"
-                      style={{
-                        fontSize: "0.7rem",
-                        display: "block",
-                        marginBottom: "0.15rem",
+                        fontSize: "0.75rem",
+                        color: "var(--text-faded)",
                       }}
                     >
-                      INT
-                    </label>
-                    <input
-                      id="editInt"
-                      type="number"
-                      value={editInt}
-                      onChange={(e) => setEditInt(e.target.value)}
+                      Adicionar nova habilidade
+                    </div>
+                    <div
                       style={{
-                        width: "100%",
-                        padding: "0.3rem 0.4rem",
-                        borderRadius: "0.45rem",
-                        border: "1px solid var(--border-subtle)",
-                        backgroundColor: "var(--bg-elevated)",
-                        color: "var(--text-main)",
-                        fontSize: "0.8rem",
-                      }}
-                    />
-                  </div>
-                  <div>
-                    <label
-                      htmlFor="editPre"
-                      style={{
-                        fontSize: "0.7rem",
-                        display: "block",
-                        marginBottom: "0.15rem",
+                        display: "grid",
+                        gridTemplateColumns:
+                          "minmax(0, 1.4fr) minmax(0, 0.45fr) auto",
+                        gap: "0.4rem",
+                        alignItems: "center",
                       }}
                     >
-                      PRE
-                    </label>
-                    <input
-                      id="editPre"
-                      type="number"
-                      value={editPre}
-                      onChange={(e) => setEditPre(e.target.value)}
-                      style={{
-                        width: "100%",
-                        padding: "0.3rem 0.4rem",
-                        borderRadius: "0.45rem",
-                        border: "1px solid var(--border-subtle)",
-                        backgroundColor: "var(--bg-elevated)",
-                        color: "var(--text-main)",
-                        fontSize: "0.8rem",
-                      }}
-                    />
-                  </div>
-                  <div>
-                    <label
-                      htmlFor="editVig"
-                      style={{
-                        fontSize: "0.7rem",
-                        display: "block",
-                        marginBottom: "0.15rem",
-                      }}
-                    >
-                      VIG
-                    </label>
-                    <input
-                      id="editVig"
-                      type="number"
-                      value={editVig}
-                      onChange={(e) => setEditVig(e.target.value)}
-                      style={{
-                        width: "100%",
-                        padding: "0.3rem 0.4rem",
-                        borderRadius: "0.45rem",
-                        border: "1px solid var(--border-subtle)",
-                        backgroundColor: "var(--bg-elevated)",
-                        color: "var(--text-main)",
-                        fontSize: "0.8rem",
-                      }}
-                    />
+                      <input
+                        type="text"
+                        value={editNovaHabNome}
+                        onChange={(e) =>
+                          setEditNovaHabNome(e.target.value)
+                        }
+                        placeholder="Nome da habilidade"
+                        style={{
+                          width: "100%",
+                          padding: "0.3rem 0.5rem",
+                          borderRadius: "0.45rem",
+                          border: "1px solid var(--border-subtle)",
+                          backgroundColor: "var(--bg-elevated)",
+                          color: "var(--text-main)",
+                          fontSize: "0.85rem",
+                        }}
+                      />
+                      <input
+                        type="number"
+                        value={editNovaHabValor}
+                        onChange={(e) =>
+                          setEditNovaHabValor(e.target.value)
+                        }
+                        placeholder="0–100"
+                        min={0}
+                        max={100}
+                        style={{
+                          width: "100%",
+                          padding: "0.3rem 0.5rem",
+                          borderRadius: "0.45rem",
+                          border: "1px solid var(--border-subtle)",
+                          backgroundColor: "var(--bg-elevated)",
+                          color: "var(--text-main)",
+                          fontSize: "0.85rem",
+                        }}
+                      />
+                      <button
+                        type="button"
+                        className="btn btn-ghost"
+                        onClick={handleAdicionarHab}
+                        style={{
+                          fontSize: "0.75rem",
+                          padding: "0.25rem 0.6rem",
+                        }}
+                      >
+                        Adicionar
+                      </button>
+                    </div>
                   </div>
                 </div>
 
@@ -898,7 +1012,12 @@ function MesaPage() {
                   onEditar={
                     isMestre ? () => abrirEdicaoPersonagem(p) : undefined
                   }
-                  onRolarTeste={(atributo) => rolarTesteAtributo(p, atributo)}
+                  onRolarHabilidade={(nomeHab, valorHab) =>
+                    rolar(
+                      "1d100",
+                      `Teste de ${nomeHab} (${valorHab}) - ${p.nome}`
+                    )
+                  }
                 />
 
                 <div
@@ -1038,7 +1157,7 @@ function MesaPage() {
               {log.length === 0 ? (
                 <p className="text-muted" style={{ fontSize: "0.8rem" }}>
                   Nenhuma rolagem ainda. Use os botões acima para testar ou clique
-                  em um atributo da ficha.
+                  em uma habilidade da ficha.
                 </p>
               ) : (
                 <ul
@@ -1228,18 +1347,31 @@ function MesaPage() {
                       </div>
 
                       {isMestre && (
-                        <button
-                          type="button"
-                          className="btn btn-ghost"
-                          onClick={() => removerHandout(h.id)}
-                          style={{
-                            padding: "0.15rem 0.45rem",
-                            fontSize: "0.7rem",
-                            borderRadius: "999px",
-                          }}
-                        >
-                          Remover
-                        </button>
+                        <div style={{ display: "flex", gap: "0.3rem" }}>
+                          <button
+                            type="button"
+                            className="btn btn-ghost"
+                            onClick={() => removerHandout(h.id)}
+                            style={{
+                              padding: "0.15rem 0.45rem",
+                              fontSize: "0.7rem",
+                              borderRadius: "999px",
+                            }}
+                          >
+                            Remover
+                          </button>
+                          <button
+                            type="button"
+                            className="btn btn-ghost"
+                            onClick={() => alternarVisibilidadeHandout(h.id)}
+                            style={{ 
+                              fontSize: "0.7rem", 
+                              padding: "0.15rem 0.45rem" 
+                            }}
+                          >
+                            {h.visivelParaJogadores ? "Ocultar" : "Revelar"}
+                          </button>
+                        </div>
                       )}
                     </div>
 

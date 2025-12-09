@@ -3,4 +3,5 @@ export interface Handout {
   titulo: string;
   conteudo: string;
   criadoEm: string; // ISO string
+  visivelParaJogadores: boolean;
 }
